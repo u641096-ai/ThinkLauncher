@@ -579,7 +579,8 @@ public class MainActivity extends Activity {
 
         if (showDate && dateVerticalPosition == 0) {
 
-            String format = fullMonthName == 1 ? "dd MMMM yyyy" : "dd MMM yyyy";
+          String format = "yyyy. MM. dd (E)";
+
             dateSdf = new SimpleDateFormat(format);
             dateView = new StrokeTextView(this);
             dateView.setId(View.generateViewId());
