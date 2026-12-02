@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Release APK
 
 on:
   push:
@@ -17,10 +17,28 @@ jobs:
           distribution: 'temurin'
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload APK
+      - name: Build Release APK
+        run: ./gradlew assembleRelease
+      - name: Sign APK
+        uses: r0adkll/sign-android-release@v1
+        id: sign_app
+        with:
+          releaseDirectory: app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: release
+          keyStorePassword: password
+          keyPassword: password
+        continue-on-error: true
+      - name: Create temporary keystore and sign if no secret
+        if: steps.sign_app.outcome != 'success'
+        run: |
+          keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias my-alias -storepass 123456 -keypass 123456 -dname "CN=Custom, OU=Custom, O=Custom, L=Custom, S=Custom, C=KR"
+          UNSIGNED_APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          BUILD_TOOLS=$(ls -d $ANDROID_HOME/build-tools/* | tail -n 1)
+          $BUILD_TOOLS/zipalign -v -p 4 "$UNSIGNED_APK" aligned.apk
+          $BUILD_TOOLS/apksigner sign --ks release.jks --ks-key-alias my-alias --ks-pass pass:123456 --key-pass pass:123456 --out ThinkLauncher-v2.1-Release.apk aligned.apk
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: ThinkLauncher-Custom-v2.1
-          path: app/build/outputs/apk/debug/*.apk
+          name: ThinkLauncher-v2.1-Release
+          path: ThinkLauncher-v2.1-Release.apk
