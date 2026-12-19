@@ -87,8 +87,10 @@ import org.matiasdesu.thinklauncherv2.utils.DialogEffectHelper;
 import org.matiasdesu.thinklauncherv2.utils.DockBackdropHelper;
 import org.matiasdesu.thinklauncherv2.utils.FontHelper;
 import org.matiasdesu.thinklauncherv2.utils.SettingsBackupHelper;
+import org.matiasdesu.thinklauncherv2.utils.StockPrefsHelper;
 import org.matiasdesu.thinklauncherv2.utils.SystemAppHelper;
 import org.matiasdesu.thinklauncherv2.utils.OnyxHelper;
+import org.matiasdesu.thinklauncherv2.views.StockPageView;
 import android.graphics.Bitmap;
 
 public class MainActivity extends Activity {
@@ -168,6 +170,7 @@ public class MainActivity extends Activity {
     private CalendarEventSummary calendarEventSummary;
     private RelativeLayout rootLayout;
     private LinearLayout mainLayout;
+    private StockPageView stockPageView;
     private HomePagesManager homePagesManager;
     private SimpleDateFormat timeSdf;
     private SimpleDateFormat dateSdf;
@@ -631,8 +634,6 @@ public class MainActivity extends Activity {
             float offset = android.util.TypedValue.applyDimension(
                     android.util.TypedValue.COMPLEX_UNIT_DIP, 1.5f, getResources().getDisplayMetrics());
 
-            // Apply the same offset to every icon (system, dynamic or regular) so shadow and
-            // outline magnitude stay consistent across the home grid, dock and app bar.
             float adjustedOffset = offset * 1.5f;
 
             int p = (int) (adjustedOffset * 1.5f);
@@ -702,17 +703,17 @@ public class MainActivity extends Activity {
         return prefs.getBoolean("app_bar_icon_background", true);
     }
 
-private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
+    private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         switch (colorSource) {
-            case 1: // Dark
+            case 1:
                 return ThemeUtils.getBgColor(ThemeUtils.THEME_DARK, this);
-            case 2: // White
+            case 2:
                 return ThemeUtils.getBgColor(ThemeUtils.THEME_LIGHT, this);
-            case 3: // Dynamic Dark
+            case 3:
                 return ThemeUtils.getBgColor(ThemeUtils.THEME_DYNAMIC_DARK, this);
-            case 4: // Dynamic Light
+            case 4:
                 return ThemeUtils.getBgColor(ThemeUtils.THEME_DYNAMIC_LIGHT, this);
-            default: // Follow Theme
+            default:
                 return isBackground
                         ? ThemeUtils.getBgColor(theme, this)
                         : ThemeUtils.getTextColor(theme, this);
@@ -796,7 +797,7 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 RelativeLayout.LayoutParams timeParams = new RelativeLayout.LayoutParams(
                         RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.WRAP_CONTENT);
                 timeParams.addRule(RelativeLayout.BELOW,
-                    showCalendarEvents ? calendarEventView.getId() : dateView.getId());
+                        showCalendarEvents ? calendarEventView.getId() : dateView.getId());
                 timeParams.addRule(getRelativeHorizontalRule(timeHorizontalPosition));
                 if ((showSettingsButton == 1 || showSearchButton == 1) && timeHorizontalPosition == 2) {
                     int maxBtnSize = Math.max(showSettingsButton == 1 ? settingsButtonSize : 0,
@@ -836,9 +837,7 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 rootLayout.addView(timeView, timeParams);
             }
 
-            if (showDate)
-
-            {
+            if (showDate) {
                 String format = getDatePattern();
                 dateSdf = new SimpleDateFormat(format);
                 dateView = new StrokeTextView(this);
@@ -1323,7 +1322,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         createDock();
     }
 
-    // Music dock buttons placement relative to the title
     public static final int MUSIC_DOCK_BUTTON_TOP = 0;
     public static final int MUSIC_DOCK_BUTTON_RIGHT = 1;
     public static final int MUSIC_DOCK_BUTTON_BOTTOM = 2;
@@ -1345,8 +1343,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
 
         LinearLayout bar = new LinearLayout(this);
         bar.setId(View.generateViewId());
-        // Buttons keep their own stacking axis; the bar flips when the group
-        // sits beside the title instead of in line with it (two rows/columns)
         if (vertical) {
             boolean besideTitle = buttonPos == MUSIC_DOCK_BUTTON_LEFT
                     || buttonPos == MUSIC_DOCK_BUTTON_RIGHT;
@@ -1385,7 +1381,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 getAppBarIconEffectColorValue(prefs.getInt("music_dock_text_effect_color", 0), theme));
         musicDockTitleView = titleView;
 
-        // Transport buttons always stack along the dock's main axis
         LinearLayout buttonsGroup = new LinearLayout(this);
         buttonsGroup.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         buttonsGroup.setGravity(Gravity.CENTER);
@@ -1420,9 +1415,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
 
         LinearLayout.LayoutParams buttonsParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        // The container must match the rotated strip footprint (narrow and
-        // tall), not the unrotated TextView size, or neighbors will hug or
-        // overlap the visible strip
         LinearLayout.LayoutParams titleParams = vertical
                 ? new LinearLayout.LayoutParams(lineHeight, stripLength)
                 : new LinearLayout.LayoutParams(
@@ -1649,7 +1641,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             ComponentName cn = new ComponentName(this, clazz);
             int current = pm.getComponentEnabledSetting(cn);
             int expected = enabled ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-            // Only change if needed to avoid unnecessary writes (DEFAULT means enabled via manifest)
             if (current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
                 if (!enabled) {
                     pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
@@ -1678,7 +1669,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             }
             handleActiveSessions(mediaSessionManager.getActiveSessions(listenerComponent));
         } catch (Exception e) {
-            // Notification listener access may have been revoked
         }
     }
 
@@ -1687,7 +1677,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             try {
                 mediaSessionManager.removeOnActiveSessionsChangedListener(mediaSessionsListener);
             } catch (Exception e) {
-                // Already removed
             }
         }
         mediaSessionsListener = null;
@@ -1705,7 +1694,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             try {
                 activeMediaController.unregisterCallback(mediaControllerCallback);
             } catch (Exception e) {
-                // Session already released
             }
         }
         activeMediaController = null;
@@ -1753,7 +1741,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         try {
             best.registerCallback(mediaControllerCallback);
         } catch (Exception e) {
-            // Ignore registration failures
         }
         updateMusicDockContent();
     }
@@ -1802,10 +1789,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         }
     }
 
-    /**
-     * Show the track title, or collapse its slot entirely so the dock shrinks
-     * to just the transport buttons when there is nothing playing
-     */
     private void setMusicDockTitle(String title) {
         boolean hasTitle = title != null && !title.isEmpty();
         if (musicDockTitleView != null) {
@@ -1913,11 +1896,11 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         launchApp(activeMediaController.getPackageName());
     }
 
-    private void musicSkipToPrevious() {        if (activeMediaController != null) {
+    private void musicSkipToPrevious() {
+        if (activeMediaController != null) {
             try {
                 activeMediaController.getTransportControls().skipToPrevious();
             } catch (Exception e) {
-                // Ignore transport errors
             }
         }
     }
@@ -1927,7 +1910,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             try {
                 activeMediaController.getTransportControls().skipToNext();
             } catch (Exception e) {
-                // Ignore transport errors
             }
         }
     }
@@ -1944,7 +1926,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 activeMediaController.getTransportControls().play();
             }
         } catch (Exception e) {
-            // Ignore transport errors
         }
     }
 
@@ -2288,8 +2269,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             int newIconShape = prefs.getInt("icon_shape", IconShapeHelper.SHAPE_SYSTEM);
             boolean newCalendarPermissionGranted = hasCalendarPermission();
             boolean calendarPermissionChanged = newCalendarPermissionGranted != calendarPermissionGranted;
-            int bgColor = ThemeUtils.getBgColor(newTheme, this);
-            int textColor = ThemeUtils.getTextColor(newTheme, this);
             boolean newHasWallpaper = WallpaperHelper.hasWallpaper(this);
             float newWallpaperOffsetX = prefs.getFloat("wallpaper_offset_x", 0.5f);
             float newWallpaperOffsetY = prefs.getFloat("wallpaper_offset_y", 0.5f);
@@ -2486,6 +2465,20 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         refreshAppBar();
         refreshDock();
         refreshMusicDock();
+
+        boolean stockPageActive = homePagesManager != null
+                && StockPrefsHelper.isStockPage(this, homePagesManager.getCurrentPage());
+        if ((stockPageView != null) != stockPageActive) {
+            recreateHome();
+        } else if (stockPageView != null) {
+            int curBgColor = ThemeUtils.getBgColor(theme, this);
+            stockPageView.applyStyle(getAppTextColorValue(), curBgColor, hasWallpaper, boldText);
+            stockPageView.loadAndBind(() -> EinkRefreshHelper.refreshEink(
+                    getWindow(),
+                    getSharedPreferences("prefs", MODE_PRIVATE),
+                    getSharedPreferences("prefs", MODE_PRIVATE).getInt("eink_refresh_delay", 100)));
+        }
+
         FontHelper.applyToViewTree(this, rootLayout);
         applyWindowInsetsToUI(statusBarInset, navBarInset);
         updateServiceComponents();
@@ -2556,7 +2549,7 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         };
 
         String selection = CalendarContract.Instances.BEGIN + ">=? AND "
-            + CalendarContract.Instances.BEGIN + "<=?";
+                + CalendarContract.Instances.BEGIN + "<=?";
         String[] args = { String.valueOf(now), String.valueOf(end) };
         String sortOrder = CalendarContract.Instances.BEGIN + " ASC";
 
@@ -2734,11 +2727,11 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                                                     : "koreader_history".equals(pkg) ? R.drawable.koreader
                                                             : "calendar".equals(pkg) ? R.drawable.date
                                                                     : "gallery".equals(pkg) ? R.drawable.gallery
-                                                                        : "clock".equals(pkg) ? R.drawable.time
-                                                                         : "calculator".equals(pkg) ? R.drawable.calculator
-                                                                            : (pkg != null && pkg.startsWith("webapp_"))
-                                                                                    ? R.drawable.webapps
-                                                                                    : R.drawable.folder;
+                                                                            : "clock".equals(pkg) ? R.drawable.time
+                                                                                    : "calculator".equals(pkg) ? R.drawable.calculator
+                                                                                            : (pkg != null && pkg.startsWith("webapp_"))
+                                                                                                    ? R.drawable.webapps
+                                                                                                    : R.drawable.folder;
                             Drawable specialIcon = DynamicIconHelper.createSpecialIcon(this, drawableRes, theme,
                                     iconBackground, dynamicColors, invertIconColors, iconShape);
                             iconView.setImageDrawable(specialIcon);
@@ -2747,14 +2740,12 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                             iconView.setColorFilter(getSpecialIconColor());
                         }
                     } else {
-
                         try {
                             Drawable drawable = DynamicIconHelper.getAppIcon(this, pkg, dynamicIcons, theme,
                                     iconBackground, dynamicColors, invertIconColors, iconShape,
                                     forceMonochromeFallback);
                             iconView.setImageDrawable(drawable);
                         } catch (Exception e) {
-
                         }
 
                         if (monochromeIcons) {
@@ -2768,6 +2759,9 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             }
         }
         mainLayout.setBackgroundColor(bgColor);
+        if (stockPageView != null) {
+            stockPageView.applyStyle(getAppTextColorValue(), bgColor, hasWallpaper, boldText);
+        }
         if (settingsButton != null) {
             settingsButton.setColorFilter(getSettingsButtonColorValue());
             applyIconEffect(settingsButton, settingsButtonEffect, getSettingsButtonEffectColorValue());
@@ -2828,6 +2822,9 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 }
             }
         }
+        if (stockPageView != null) {
+            stockPageView.applyStyle(getAppTextColorValue(), ThemeUtils.getBgColor(theme, this), hasWallpaper, boldText);
+        }
         if (settingsButton != null) {
             applyIconEffect(settingsButton, settingsButtonEffect, getSettingsButtonEffectColorValue());
             int sizePx = (int) android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP,
@@ -2872,15 +2869,15 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 dateParams.rightMargin = marginSizePx + 16;
                 dateView.setLayoutParams(dateParams);
             }
-                if (calendarEventView != null && dateHorizontalPosition == 2) {
+            if (calendarEventView != null && dateHorizontalPosition == 2) {
                 int maxBtnSize = Math.max(settingsButtonSize, showSearchButton == 1 ? searchButtonSize : 0);
                 int marginSizePx = (int) android.util.TypedValue.applyDimension(
-                    android.util.TypedValue.COMPLEX_UNIT_DIP, maxBtnSize, getResources().getDisplayMetrics());
+                        android.util.TypedValue.COMPLEX_UNIT_DIP, maxBtnSize, getResources().getDisplayMetrics());
                 RelativeLayout.LayoutParams eventParams = (RelativeLayout.LayoutParams) calendarEventView
-                    .getLayoutParams();
+                        .getLayoutParams();
                 eventParams.rightMargin = marginSizePx + 16;
                 calendarEventView.setLayoutParams(eventParams);
-                }
+            }
         }
         if (searchButton != null) {
             int sizePx = (int) android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP,
@@ -2890,7 +2887,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             params.height = sizePx;
             searchButton.setLayoutParams(params);
             if (showSettingsButton == 0) {
-
                 if (timeView != null && timeHorizontalPosition == 2) {
                     RelativeLayout.LayoutParams timeParams = (RelativeLayout.LayoutParams) timeView.getLayoutParams();
                     timeParams.rightMargin = sizePx + 16;
@@ -3117,9 +3113,7 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             homePagesManager.setCurrentPage(prevPage);
             recreateHome();
         } else if ("blank".equals(packageName)) {
-            // Do nothing for blank
         } else if (packageName != null && packageName.startsWith("webapp_")) {
-
             SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
             String url = prefs.getString(packageName + "_url", "");
             if (!url.isEmpty()) {
@@ -3168,7 +3162,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 }
             }
         } else if (packageName != null && packageName.startsWith("folder_")) {
-
             SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
             String folderName = prefs.getString(packageName + "_name", "Folder");
             boolean folderAnimations = prefs.getInt("screen_animations", 0) == 1;
@@ -3272,7 +3265,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 tv.setPadding(leftOuterPadding, vPadding, 32, vPadding);
             }
         } else {
-
             if (homeAlignment == 1) {
                 int symmetricPadding = homeColumns == 1 ? 20 : 12;
                 slot.setPadding(symmetricPadding, vPadding, symmetricPadding, vPadding);
@@ -3289,7 +3281,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
 
         if (shouldHaveIcon) {
             if (!hasIcon) {
-
                 ImageView iconView = new ImageView(this);
                 int iconSizePx = (int) (iconSize * getResources().getDisplayMetrics().scaledDensity);
                 iconView.setLayoutParams(new LinearLayout.LayoutParams(iconSizePx, iconSizePx));
@@ -3426,7 +3417,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                             iconView.clearColorFilter();
                         }
                     } catch (Exception e) {
-
                         return;
                     }
                 }
@@ -3435,7 +3425,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 slot.addView(iconView, Math.min(addIndex, slot.getChildCount()));
                 applyIconEffect(iconView);
             } else {
-
                 ImageView iconView = existingIcon;
 
                 if (isBlankOrEmpty) {
@@ -3572,14 +3561,12 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                             iconView.clearColorFilter();
                         }
                     } catch (Exception e) {
-                        // Icon not found, skip
                     }
                 }
 
                 applyIconEffect(iconView);
             }
         } else if (!shouldHaveIcon && hasIcon) {
-
             slot.removeView(existingIcon);
         }
 
@@ -3646,7 +3633,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                         .getStringExtra(org.matiasdesu.thinklauncherv2.ui.FolderActivity.EXTRA_UPDATED_FOLDER_NAME);
 
                 if (folderId != null && updatedName != null) {
-
                     for (int i = 0; i < appPackages.size(); i++) {
                         if (folderId.equals(appPackages.get(i))) {
                             appLabels.set(i, updatedName);
@@ -3690,7 +3676,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             int position = data.getIntExtra(AppSelectorActivity.EXTRA_POSITION, -1);
 
             if (position >= 0 && position < appLabels.size()) {
-
                 if (pkg != null && pkg.startsWith("folder_")) {
                     SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
                     prefs.edit().putString(pkg + "_name", label).apply();
@@ -3727,7 +3712,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
 
     @Override
     public void onBackPressed() {
-        // Do nothing - disable back button on home
     }
 
     private class GestureHandler {
@@ -3787,7 +3771,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
         }
 
         public void loadApps() {
-            // Swipe apps are loaded from prefs on each use; nothing to cache here.
         }
 
         public boolean onTouch(View v, MotionEvent event) {
@@ -3954,7 +3937,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                     }
                 }
             } catch (Exception e) {
-                // ignore
             }
             return false;
         }
@@ -4250,7 +4232,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             params.rightMargin = homePaddingRightPx + 16;
             searchButton.setLayoutParams(params);
         } else if (searchButton != null && searchButton.getParent() == rootLayout) {
-
             RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) searchButton.getLayoutParams();
             params.rightMargin = homePaddingRightPx + 16;
             searchButton.setLayoutParams(params);
@@ -4342,10 +4323,31 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
     }
 
     private void createHomeLayout() {
+        stockPageView = null;
+        if (appSlots != null) {
+            for (int i = 0; i < appSlots.length; i++) {
+                appSlots[i] = null;
+            }
+        }
 
         if (mainLayout != null) {
             mainLayout.setClipChildren(false);
             mainLayout.setClipToPadding(false);
+        }
+
+        if (homePagesManager != null
+                && StockPrefsHelper.isStockPage(this, homePagesManager.getCurrentPage())) {
+            mainLayout.setOrientation(LinearLayout.VERTICAL);
+            stockPageView = new StockPageView(this);
+            int bgColor = ThemeUtils.getBgColor(theme, this);
+            stockPageView.applyStyle(getAppTextColorValue(), bgColor, hasWallpaper, boldText);
+            mainLayout.addView(stockPageView);
+            stockPageView.loadAndBind(() -> EinkRefreshHelper.refreshEink(
+                    getWindow(),
+                    getSharedPreferences("prefs", MODE_PRIVATE),
+                    getSharedPreferences("prefs", MODE_PRIVATE).getInt("eink_refresh_delay", 100)));
+            updateGravity();
+            return;
         }
 
         if (homeColumns > 1) {
@@ -4668,7 +4670,6 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
             List<String> newPackages = new ArrayList<>();
 
             for (int col = 0; col < homeColumns; col++) {
-
                 List<String> colLabels = new ArrayList<>();
                 List<String> colPackages = new ArrayList<>();
                 for (int i = 0; i < oldMaxApps; i++) {
@@ -4680,14 +4681,12 @@ private int resolveAppBarThemeColor(int colorSource, boolean isBackground) {
                 }
 
                 if (newMaxApps > oldMaxApps) {
-
                     int diff = newMaxApps - oldMaxApps;
                     for (int i = 0; i < diff; i++) {
                         colLabels.add("Empty");
                         colPackages.add("");
                     }
                 } else if (newMaxApps < oldMaxApps) {
-
                     int diff = oldMaxApps - newMaxApps;
                     for (int i = 0; i < diff; i++) {
                         colLabels.remove(colLabels.size() - 1);
