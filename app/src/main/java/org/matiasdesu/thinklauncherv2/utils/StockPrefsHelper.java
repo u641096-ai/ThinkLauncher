@@ -1,138 +1,204 @@
-package org.matiasdesu.thinklauncherv2.model;
+package org.matiasdesu.thinklauncherv2.utils;
 
-import org.json.JSONArray;
-import org.json.JSONObject;
+import android.content.Context;
+import android.content.SharedPreferences;
 
-import java.util.ArrayList;
-import java.util.List;
+import org.matiasdesu.thinklauncherv2.model.StockModels;
 
-public final class StockModels {
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
-    private StockModels() {
+public final class StockPrefsHelper {
+
+    public static final int CHART_COUNT = 3;
+    public static final String[] RANGES = { "5d", "1mo", "3mo", "6mo", "1y", "5y" };
+    public static final String[] RANGE_LABELS = { "5일", "1개월", "3개월", "6개월", "1년", "5년" };
+
+    private static final String PREFS_NAME = "prefs";
+
+    private StockPrefsHelper() {
     }
 
-    public static class ChartPoint {
-        public final long timestampSec;
-        public final double close;
-
-        public ChartPoint(long timestampSec, double close) {
-            this.timestampSec = timestampSec;
-            this.close = close;
-        }
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
-    public static class StockChartData {
-        public String symbol = "";
-        public String displayName = "";
-        public String currency = "";
-        public String range = "3mo";
-        public double currentPrice = 0.0;
-        public double prevDayClose = 0.0;
-        public List<ChartPoint> points = new ArrayList<>();
-        public String fetchedDate = "";
-        public boolean success = false;
-        public String errorMessage = "";
-
-        public double getDailyChangePercent() {
-            if (prevDayClose <= 0.0 || currentPrice <= 0.0) {
-                return 0.0;
-            }
-            return ((currentPrice - prevDayClose) / prevDayClose) * 100.0;
-        }
-
-        public JSONObject toJson() {
-            JSONObject obj = new JSONObject();
-            try {
-                obj.put("symbol", symbol);
-                obj.put("displayName", displayName);
-                obj.put("currency", currency);
-                obj.put("range", range);
-                obj.put("currentPrice", currentPrice);
-                obj.put("prevDayClose", prevDayClose);
-                obj.put("fetchedDate", fetchedDate);
-                obj.put("success", success);
-                obj.put("errorMessage", errorMessage);
-                JSONArray arr = new JSONArray();
-                for (ChartPoint p : points) {
-                    JSONObject item = new JSONObject();
-                    item.put("t", p.timestampSec);
-                    item.put("c", p.close);
-                    arr.put(item);
-                }
-                obj.put("points", arr);
-            } catch (Exception ignored) {
-            }
-            return obj;
-        }
-
-        public static StockChartData fromJson(String jsonStr) {
-            if (jsonStr == null || jsonStr.isEmpty()) {
-                return null;
-            }
-            try {
-                JSONObject obj = new JSONObject(jsonStr);
-                StockChartData data = new StockChartData();
-                data.symbol = obj.optString("symbol", "");
-                data.displayName = obj.optString("displayName", "");
-                data.currency = obj.optString("currency", "");
-                data.range = obj.optString("range", "3mo");
-                data.currentPrice = obj.optDouble("currentPrice", 0.0);
-                data.prevDayClose = obj.optDouble("prevDayClose", 0.0);
-                data.fetchedDate = obj.optString("fetchedDate", "");
-                data.success = obj.optBoolean("success", false);
-                data.errorMessage = obj.optString("errorMessage", "");
-                JSONArray arr = obj.optJSONArray("points");
-                if (arr != null) {
-                    for (int i = 0; i < arr.length(); i++) {
-                        JSONObject item = arr.optJSONObject(i);
-                        if (item != null) {
-                            data.points.add(new ChartPoint(
-                                    item.optLong("t", 0L),
-                                    item.optDouble("c", 0.0)
-                            ));
-                        }
-                    }
-                }
-                return data;
-            } catch (Exception e) {
-                return null;
-            }
-        }
+    public static boolean isStockPageEnabled(Context context) {
+        return prefs(context).getBoolean("stock_page_enabled", false);
     }
 
-    public static class MacroSnapshot {
-        public String usdKrwText = "--";
-        public String krRateText = "--";
-        public String usRateText = "--";
-        public String fetchedDate = "";
+    public static void setStockPageEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean("stock_page_enabled", enabled).apply();
+    }
 
-        public String toJsonString() {
-            JSONObject obj = new JSONObject();
-            try {
-                obj.put("usdKrwText", usdKrwText);
-                obj.put("krRateText", krRateText);
-                obj.put("usRateText", usRateText);
-                obj.put("fetchedDate", fetchedDate);
-            } catch (Exception ignored) {
-            }
-            return obj.toString();
-        }
+    public static boolean isStockPage(Context context, int pageIndex) {
+        return isStockPageEnabled(context) && pageIndex == 1;
+    }
 
-        public static MacroSnapshot fromJson(String jsonStr) {
-            if (jsonStr == null || jsonStr.isEmpty()) {
-                return null;
-            }
-            try {
-                JSONObject obj = new JSONObject(jsonStr);
-                MacroSnapshot snap = new MacroSnapshot();
-                snap.usdKrwText = obj.optString("usdKrwText", "--");
-                snap.krRateText = obj.optString("krRateText", "--");
-                snap.usRateText = obj.optString("usRateText", "--");
-                snap.fetchedDate = obj.optString("fetchedDate", "");
-                return snap;
-            } catch (Exception e) {
-                return null;
+    public static boolean showUsdKrw(Context context) {
+        return prefs(context).getBoolean("stock_show_usdkrw", true);
+    }
+
+    public static void setShowUsdKrw(Context context, boolean show) {
+        prefs(context).edit().putBoolean("stock_show_usdkrw", show).apply();
+    }
+
+    public static boolean showKrRate(Context context) {
+        return prefs(context).getBoolean("stock_show_kr_rate", true);
+    }
+
+    public static void setShowKrRate(Context context, boolean show) {
+        prefs(context).edit().putBoolean("stock_show_kr_rate", show).apply();
+    }
+
+    public static String getKrRateCustom(Context context) {
+        return prefs(context).getString("stock_kr_rate_custom", "");
+    }
+
+    public static void setKrRateCustom(Context context, String value) {
+        prefs(context).edit().putString("stock_kr_rate_custom", value == null ? "" : value.trim()).apply();
+    }
+
+    public static boolean showUsRate(Context context) {
+        return prefs(context).getBoolean("stock_show_us_rate", true);
+    }
+
+    public static void setShowUsRate(Context context, boolean show) {
+        prefs(context).edit().putBoolean("stock_show_us_rate", show).apply();
+    }
+
+    public static String getSymbol(Context context, int index) {
+        return prefs(context).getString("stock_symbol_" + index, "");
+    }
+
+    public static void setSymbol(Context context, int index, String symbol) {
+        prefs(context).edit().putString("stock_symbol_" + index, symbol == null ? "" : symbol.trim()).apply();
+    }
+
+    public static String getLabel(Context context, int index) {
+        return prefs(context).getString("stock_label_" + index, "");
+    }
+
+    public static void setLabel(Context context, int index, String label) {
+        prefs(context).edit().putString("stock_label_" + index, label == null ? "" : label.trim()).apply();
+    }
+
+    public static String getRange(Context context) {
+        return prefs(context).getString("stock_range", "3mo");
+    }
+
+    public static void setRange(Context context, String range) {
+        prefs(context).edit().putString("stock_range", range == null ? "3mo" : range).apply();
+    }
+
+    public static int getRangeIndex(Context context) {
+        String current = getRange(context);
+        for (int i = 0; i < RANGES.length; i++) {
+            if (RANGES[i].equals(current)) {
+                return i;
             }
         }
+        return 2;
+    }
+
+    public static boolean isLogScale(Context context) {
+        return prefs(context).getBoolean("stock_log_scale", false);
+    }
+
+    public static void setLogScale(Context context, boolean logScale) {
+        prefs(context).edit().putBoolean("stock_log_scale", logScale).apply();
+    }
+
+    public static int getChartHeightDp(Context context) {
+        return prefs(context).getInt("stock_chart_height_dp", 90);
+    }
+
+    public static void setChartHeightDp(Context context, int dp) {
+        int clamped = Math.max(40, Math.min(300, dp));
+        prefs(context).edit().putInt("stock_chart_height_dp", clamped).apply();
+    }
+
+    public static int getTextSizeSp(Context context) {
+        return prefs(context).getInt("stock_text_size_sp", 13);
+    }
+
+    public static void setTextSizeSp(Context context, int sp) {
+        int clamped = Math.max(8, Math.min(32, sp));
+        prefs(context).edit().putInt("stock_text_size_sp", clamped).apply();
+    }
+
+    public static int getPaddingTopDp(Context context) {
+        return prefs(context).getInt("stock_padding_top_dp", 8);
+    }
+
+    public static void setPaddingTopDp(Context context, int dp) {
+        int clamped = Math.max(0, Math.min(200, dp));
+        prefs(context).edit().putInt("stock_padding_top_dp", clamped).apply();
+    }
+
+    public static int getPaddingBottomDp(Context context) {
+        return prefs(context).getInt("stock_padding_bottom_dp", 8);
+    }
+
+    public static void setPaddingBottomDp(Context context, int dp) {
+        int clamped = Math.max(0, Math.min(200, dp));
+        prefs(context).edit().putInt("stock_padding_bottom_dp", clamped).apply();
+    }
+
+    public static int getPaddingLeftDp(Context context) {
+        return prefs(context).getInt("stock_padding_left_dp", 12);
+    }
+
+    public static void setPaddingLeftDp(Context context, int dp) {
+        int clamped = Math.max(0, Math.min(200, dp));
+        prefs(context).edit().putInt("stock_padding_left_dp", clamped).apply();
+    }
+
+    public static int getPaddingRightDp(Context context) {
+        return prefs(context).getInt("stock_padding_right_dp", 12);
+    }
+
+    public static void setPaddingRightDp(Context context, int dp) {
+        int clamped = Math.max(0, Math.min(200, dp));
+        prefs(context).edit().putInt("stock_padding_right_dp", clamped).apply();
+    }
+
+    public static String getTodayDateKey() {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+    }
+
+    public static StockModels.MacroSnapshot getCachedMacro(Context context) {
+        String json = prefs(context).getString("stock_cached_macro", "");
+        return StockModels.MacroSnapshot.fromJson(json);
+    }
+
+    public static void saveCachedMacro(Context context, StockModels.MacroSnapshot macro) {
+        if (macro == null) return;
+        prefs(context).edit().putString("stock_cached_macro", macro.toJsonString()).apply();
+    }
+
+    public static boolean isMacroCacheFreshToday(Context context) {
+        StockModels.MacroSnapshot macro = getCachedMacro(context);
+        return macro != null && getTodayDateKey().equals(macro.fetchedDate);
+    }
+
+    public static StockModels.StockChartData getCachedChart(Context context, int index) {
+        String json = prefs(context).getString("stock_cached_chart_" + index, "");
+        return StockModels.StockChartData.fromJson(json);
+    }
+
+    public static void saveCachedChart(Context context, int index, StockModels.StockChartData data) {
+        if (data == null) return;
+        prefs(context).edit().putString("stock_cached_chart_" + index, data.toJson().toString()).apply();
+    }
+
+    public static boolean isChartCacheFreshToday(Context context, int index, String symbol, String range) {
+        StockModels.StockChartData data = getCachedChart(context, index);
+        return data != null
+                && data.success
+                && getTodayDateKey().equals(data.fetchedDate)
+                && symbol != null && symbol.equals(data.symbol)
+                && range != null && range.equals(data.range);
     }
 }
