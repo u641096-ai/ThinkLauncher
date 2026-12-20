@@ -25,14 +25,12 @@ import java.util.Locale;
 /**
  * 2페이지(차트 페이지)
  *  1행: [갱신 시각]                         [갱신] 버튼
- *  2행: 기본 지표 박스 (환율 / 미국 금리 / 한국 금리)
- *  3~: 차트 카드 3개 (남은 세로 공간을 균등 분할)
- *      카드 = 좌측 정보 열(티커, 현재가, 전고점대비, 전저점대비, 기간) + 우측 차트
+ *  2행: 기본 지표 박스 (USD: ₩1,345 / US10Y: 4.98% / VXN: 23.5)
+ *  3~: 차트 카드 (종목이 입력된 개수만큼 남은 세로 공간을 균등 분할)
+ *      카드 = 좌측 정보 열(종목명, $현재가, DD-34.9%, UP+120.4%, TF 1Y) + 우측 차트
+ *      정보 열은 글씨 크기에 맞춰 폭이 자동 조정되고, 차트가 나머지 폭을 모두 사용한다.
  */
 public class StockPageView extends FrameLayout {
-
-    private static final float INFO_WEIGHT = 0.38f;
-    private static final float CHART_WEIGHT = 0.62f;
 
     private final LinearLayout contentRoot;
 
@@ -44,10 +42,11 @@ public class StockPageView extends FrameLayout {
     // 기본 지표 박스
     private final LinearLayout macroRow;
     private final TextView usdKrwView;
-    private final TextView krRateView;
-    private final TextView usRateView;
+    private final TextView usRateView;   // US10Y
+    private final TextView vxnView;      // VXN
 
     // 차트 카드
+    private final LinearLayout[] chartInfoColumns = new LinearLayout[StockPrefsHelper.CHART_COUNT];
     private final LinearLayout[] chartContainers = new LinearLayout[StockPrefsHelper.CHART_COUNT];
     private final TextView[] nameViews = new TextView[StockPrefsHelper.CHART_COUNT];
     private final TextView[] priceViews = new TextView[StockPrefsHelper.CHART_COUNT];
@@ -131,11 +130,11 @@ public class StockPageView extends FrameLayout {
         macroRow.setLayoutParams(macroParams);
 
         usdKrwView = createMacroTextView(context);
-        krRateView = createMacroTextView(context);
         usRateView = createMacroTextView(context);
+        vxnView = createMacroTextView(context);
         macroRow.addView(usdKrwView);
-        macroRow.addView(krRateView);
         macroRow.addView(usRateView);
+        macroRow.addView(vxnView);
         contentRoot.addView(macroRow);
 
         // --- 3행~: 차트 카드 ---
@@ -154,10 +153,11 @@ public class StockPageView extends FrameLayout {
             LinearLayout info = new LinearLayout(context);
             info.setOrientation(LinearLayout.VERTICAL);
             info.setGravity(Gravity.CENTER_VERTICAL);
-            int infoPad = Math.round(8 * density);
-            info.setPadding(infoPad, infoPad, infoPad, infoPad);
+            // 글씨 크기에 맞춰 폭이 정해지고(WRAP_CONTENT), 오른쪽 여백은 최소화해 차트와 붙인다.
+            info.setPadding(Math.round(8 * density), Math.round(6 * density),
+                    Math.round(2 * density), Math.round(6 * density));
             info.setLayoutParams(new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.MATCH_PARENT, INFO_WEIGHT));
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
             TextView nameTv = createInfoTextView(context);
             TextView priceTv = createInfoTextView(context);
@@ -170,11 +170,11 @@ public class StockPageView extends FrameLayout {
             info.addView(troughTv);
             info.addView(periodTv);
 
-            // 우측 차트 (가로폭 축소, 테두리는 카드가 담당)
+            // 우측 차트: 정보 열을 뺀 나머지 폭 전체 사용 (테두리는 카드가 담당)
             StockLineChartView chartView = new StockLineChartView(context);
             chartView.setShowBorder(false);
             LinearLayout.LayoutParams chartParams = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.MATCH_PARENT, CHART_WEIGHT);
+                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             chartParams.rightMargin = Math.round(4 * density);
             chartParams.topMargin = Math.round(4 * density);
             chartParams.bottomMargin = Math.round(4 * density);
@@ -183,6 +183,7 @@ public class StockPageView extends FrameLayout {
             card.addView(info);
             card.addView(chartView);
 
+            chartInfoColumns[i] = info;
             chartContainers[i] = card;
             nameViews[i] = nameTv;
             priceViews[i] = priceTv;
@@ -210,8 +211,10 @@ public class StockPageView extends FrameLayout {
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setGravity(Gravity.START);
+        // 정보 열이 화면의 절반을 넘지 않도록 상한을 둔다(넘으면 말줄임)
+        tv.setMaxWidth(Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.5f));
         tv.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
         return tv;
     }
@@ -239,9 +242,9 @@ public class StockPageView extends FrameLayout {
         int padBottom = Math.round(StockPrefsHelper.getPaddingBottomDp(context) * density);
         contentRoot.setPadding(padLeft, padTop, padRight, padBottom);
 
-        int textSp = StockPrefsHelper.getTextSizeSp(context);
-        int macroSp = Math.max(10, textSp - 1);
-        int headerSp = Math.max(10, textSp - 1);
+        int textSp = StockPrefsHelper.getTextSizeSp(context);          // 차트 정보 열 글씨 크기
+        int macroSp = StockPrefsHelper.getMacroTextSizeSp(context);    // 상단 지표 글씨 크기
+        int headerSp = Math.max(10, Math.min(textSp, macroSp) - 1);
         int typeStyle = boldText ? Typeface.BOLD : Typeface.NORMAL;
         int boxFill = hasWallpaper ? Color.TRANSPARENT : bgColor;
 
@@ -260,18 +263,19 @@ public class StockPageView extends FrameLayout {
 
         // 기본 지표 박스
         boolean showUsd = StockPrefsHelper.showUsdKrw(context);
-        boolean showKr = StockPrefsHelper.showKrRate(context);
         boolean showUs = StockPrefsHelper.showUsRate(context);
+        boolean showVxn = StockPrefsHelper.showVxn(context);
         usdKrwView.setVisibility(showUsd ? View.VISIBLE : View.GONE);
-        krRateView.setVisibility(showKr ? View.VISIBLE : View.GONE);
         usRateView.setVisibility(showUs ? View.VISIBLE : View.GONE);
-        boolean anyMacro = showUsd || showKr || showUs;
+        vxnView.setVisibility(showVxn ? View.VISIBLE : View.GONE);
+        boolean anyMacro = showUsd || showUs || showVxn;
         macroRow.setVisibility(anyMacro ? View.VISIBLE : View.GONE);
         macroRow.setBackground(makeBox(boxFill, textColor, density));
-        int macroPadV = Math.round(8 * density);
+        // 지표 글씨를 키우면 박스 높이도 커지도록 위아래 여백을 글씨 크기에 비례시킨다.
+        int macroPadV = Math.round(macroSp * 0.6f * density);
         int macroPadH = Math.round(6 * density);
         macroRow.setPadding(macroPadH, macroPadV, macroPadH, macroPadV);
-        for (TextView tv : new TextView[]{ usdKrwView, krRateView, usRateView }) {
+        for (TextView tv : new TextView[]{ usdKrwView, usRateView, vxnView }) {
             tv.setTextColor(textColor);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, macroSp);
             tv.setTypeface(null, typeStyle);
@@ -281,10 +285,19 @@ public class StockPageView extends FrameLayout {
         float chartStatusPx = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP, Math.max(10, textSp - 2), context.getResources().getDisplayMetrics());
 
+        int lastActive = -1;
+        for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
+            String sym = StockPrefsHelper.getSymbol(context, i);
+            if (sym != null && !sym.trim().isEmpty()) lastActive = i;
+        }
+
         for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
             String symbol = StockPrefsHelper.getSymbol(context, i);
             boolean active = symbol != null && !symbol.trim().isEmpty();
             chartContainers[i].setVisibility(active ? View.VISIBLE : View.GONE);
+            LinearLayout.LayoutParams cardLp = (LinearLayout.LayoutParams) chartContainers[i].getLayoutParams();
+            cardLp.bottomMargin = (i < lastActive) ? Math.round(8 * density) : 0;
+            chartContainers[i].setLayoutParams(cardLp);
             chartContainers[i].setBackground(makeBox(boxFill, textColor, density));
 
             // 티커: 볼드 + 기본보다 2sp 크게
@@ -296,14 +309,14 @@ public class StockPageView extends FrameLayout {
             priceViews[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
             priceViews[i].setTypeface(null, typeStyle);
 
-            for (TextView tv : new TextView[]{ fromPeakViews[i], fromTroughViews[i] }) {
+            for (TextView tv : new TextView[]{ fromPeakViews[i], fromTroughViews[i], periodViews[i] }) {
                 tv.setTextColor(textColor);
-                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, macroSp);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
                 tv.setTypeface(null, typeStyle);
             }
 
             periodViews[i].setTextColor(textColor);
-            periodViews[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, Math.max(10, textSp - 2));
+            periodViews[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
             periodViews[i].setTypeface(null, typeStyle);
 
             chartViews[i].setStyle(textColor, Color.TRANSPARENT, chartStatusPx);
@@ -323,7 +336,6 @@ public class StockPageView extends FrameLayout {
             bindMacroPlaceholder();
         }
 
-        String range = StockPrefsHelper.getRange(context);
         boolean logScale = StockPrefsHelper.isLogScale(context);
         boolean needsFetch = !isMacroFreshConsideringConfig(context);
 
@@ -332,6 +344,7 @@ public class StockPageView extends FrameLayout {
             if (symbol == null || symbol.trim().isEmpty()) {
                 continue;
             }
+            String range = StockPrefsHelper.getRange(context, i);
             StockModels.StockChartData cachedChart = StockPrefsHelper.getCachedChart(context, i);
             if (cachedChart != null && symbol.trim().equals(cachedChart.symbol)) {
                 bindChart(i, cachedChart, logScale);
@@ -391,8 +404,8 @@ public class StockPageView extends FrameLayout {
 
     private boolean isMacroFreshConsideringConfig(Context context) {
         boolean anyMacro = StockPrefsHelper.showUsdKrw(context)
-                || StockPrefsHelper.showKrRate(context)
-                || StockPrefsHelper.showUsRate(context);
+                || StockPrefsHelper.showUsRate(context)
+                || StockPrefsHelper.showVxn(context);
         if (!anyMacro) return true;
         return StockPrefsHelper.isMacroCacheFreshToday(context);
     }
@@ -418,9 +431,13 @@ public class StockPageView extends FrameLayout {
     }
 
     private void bindMacroPlaceholder() {
-        usdKrwView.setText("USD --");
-        krRateView.setText("KR --");
-        usRateView.setText("US --");
+        usdKrwView.setText("USD: --");
+        usRateView.setText("US10Y: --");
+        vxnView.setText("VXN: --");
+    }
+
+    private static boolean isEmptyValue(String v) {
+        return v == null || v.isEmpty() || "--".equals(v);
     }
 
     private void bindMacro(StockModels.MacroSnapshot macro) {
@@ -431,23 +448,13 @@ public class StockPageView extends FrameLayout {
         macroFetchedAt = macro.fetchedAtMillis;
         macroFetchedDate = macro.fetchedDate;
 
-        String customKr = StockPrefsHelper.getKrRateCustom(getContext());
-        String krText = !customKr.isEmpty()
-                ? (customKr.endsWith("%") ? customKr : customKr + "%")
-                : macro.krRateText;
-
-        usdKrwView.setText("USD " + macro.usdKrwText);
-        krRateView.setText("KR " + krText);
-        usRateView.setText("US " + macro.usRateText);
+        usdKrwView.setText("USD: " + (isEmptyValue(macro.usdKrwText) ? "--" : "\u20A9" + macro.usdKrwText));
+        usRateView.setText("US10Y: " + (isEmptyValue(macro.usRateText) ? "--" : macro.usRateText));
+        vxnView.setText("VXN: " + (isEmptyValue(macro.vxnText) ? "--" : macro.vxnText));
     }
 
     private String periodLabel(String range) {
-        for (int i = 0; i < StockPrefsHelper.RANGES.length; i++) {
-            if (StockPrefsHelper.RANGES[i].equals(range)) {
-                return StockPrefsHelper.RANGE_LABELS[i];
-            }
-        }
-        return range == null ? "" : range;
+        return "TF " + StockPrefsHelper.getRangeShortLabel(range);
     }
 
     private String tickerName(int index, String fallbackSymbol) {
@@ -459,8 +466,8 @@ public class StockPageView extends FrameLayout {
     private void bindChartPlaceholder(int index, String symbol, String range, boolean logScale) {
         nameViews[index].setText(tickerName(index, symbol));
         priceViews[index].setText("--");
-        fromPeakViews[index].setText("전고점 --");
-        fromTroughViews[index].setText("전저점 --");
+        fromPeakViews[index].setText("DD--");
+        fromTroughViews[index].setText("UP--");
         periodViews[index].setText(periodLabel(range));
         chartViews[index].setData(null, logScale);
         chartViews[index].setStatusText("Loading...");
@@ -479,22 +486,31 @@ public class StockPageView extends FrameLayout {
             priceViews[index].setText(formatPrice(data.currentPrice, data.currency));
             double fromPeak = data.getFromPeakPercent();
             double fromTrough = data.getFromTroughPercent();
-            fromPeakViews[index].setText(String.format(Locale.US, "전고점 %.1f%%", fromPeak));
-            fromTroughViews[index].setText(String.format(Locale.US, "전저점 +%.1f%%", fromTrough));
+            // 부호 포함 표기: DD-34.9% / UP+120.4%
+            String ddText = fromPeak > -0.05 ? "DD0.0%" : String.format(Locale.US, "DD%.1f%%", fromPeak);
+            fromPeakViews[index].setText(ddText);
+            fromTroughViews[index].setText(String.format(Locale.US, "UP+%.1f%%", fromTrough));
         } else {
             priceViews[index].setText("--");
-            fromPeakViews[index].setText("전고점 --");
-            fromTroughViews[index].setText("전저점 --");
+            fromPeakViews[index].setText("DD--");
+            fromTroughViews[index].setText("UP--");
         }
 
         chartViews[index].setData(data, logScale);
     }
 
     private String formatPrice(double price, String currency) {
-        if ("KRW".equalsIgnoreCase(currency) || "JPY".equalsIgnoreCase(currency)) {
-            return new DecimalFormat("#,##0").format(Math.round(price));
+        String cur = currency == null ? "" : currency.toUpperCase(Locale.US);
+        String whole = new DecimalFormat("#,##0").format(Math.round(price));
+        String dec = String.format(Locale.US, "%,.2f", price);
+        switch (cur) {
+            case "KRW": return "\u20A9" + whole;
+            case "JPY": return "\u00A5" + whole;
+            case "USD": return "$" + dec;
+            case "EUR": return "\u20AC" + dec;
+            case "GBP": return "\u00A3" + dec;
+            default:    return (cur.isEmpty() ? "" : cur + " ") + dec;
         }
-        return String.format(Locale.US, "%,.2f", price);
     }
 
     @Override
