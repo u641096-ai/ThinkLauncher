@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BlendMode;
 import android.graphics.BlendModeColorFilter;
 import android.graphics.Canvas;
@@ -19,6 +20,8 @@ import android.os.Build;
 import android.util.LruCache;
 import android.util.TypedValue;
 
+import java.io.File;
+
 public class DynamicIconHelper {
 
     /**
@@ -32,6 +35,64 @@ public class DynamicIconHelper {
 
     public static void clearIconCache() {
         ICON_CACHE.evictAll();
+    }
+
+    // ---- Custom icons: Android/data/<package>/files/icons/<packageName>.png ----
+    private static final String CUSTOM_ICON_DIR = "icons";
+    private static final String[] CUSTOM_ICON_EXTS = { ".png", ".webp", ".jpg", ".jpeg" };
+    private static final int CUSTOM_ICON_MAX_PX = 256;
+    private static File customIconDir;
+
+    private static File getCustomIconDir(Context context) {
+        if (customIconDir == null) {
+            try {
+                customIconDir = context.getApplicationContext().getExternalFilesDir(CUSTOM_ICON_DIR);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+        return customIconDir;
+    }
+
+    /** Returns the user-provided icon file for this package, or null if none exists. */
+    private static File findCustomIconFile(Context context, String packageName) {
+        File dir = getCustomIconDir(context);
+        if (dir == null || packageName == null) {
+            return null;
+        }
+        for (String ext : CUSTOM_ICON_EXTS) {
+            File f = new File(dir, packageName + ext);
+            if (f.isFile()) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    /** Decodes the custom icon (downscaled) as-is; returns null if it can't be decoded. */
+    private static Drawable loadCustomIcon(Context context, File file) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return null;
+            }
+            int sample = 1;
+            while ((bounds.outWidth / (sample * 2)) >= CUSTOM_ICON_MAX_PX
+                    && (bounds.outHeight / (sample * 2)) >= CUSTOM_ICON_MAX_PX) {
+                sample *= 2;
+            }
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath(), opts);
+            if (bmp == null) {
+                return null;
+            }
+            return new BitmapDrawable(context.getResources(), bmp);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /**
@@ -93,12 +154,22 @@ public class DynamicIconHelper {
     public static Drawable getAppIcon(Context context, String packageName, boolean useDynamic, int theme,
             boolean iconBackground, boolean dynamicColors, boolean invertIconColors, int iconShape,
             boolean forceMonochromeFallback) throws PackageManager.NameNotFoundException {
+        File customFile = findCustomIconFile(context, packageName);
         String key = "app|" + packageName + "|" + useDynamic + "|" + theme + "|" + iconBackground
                 + "|" + dynamicColors + "|" + invertIconColors + "|" + iconShape
-                + "|" + forceMonochromeFallback;
+                + "|" + forceMonochromeFallback
+                + "|" + (customFile != null ? customFile.lastModified() + ":" + customFile.length() : "0");
         Drawable cached = ICON_CACHE.get(key);
         if (cached != null) {
             return cached;
+        }
+
+        if (customFile != null) {
+            Drawable custom = loadCustomIcon(context, customFile);
+            if (custom != null) {
+                ICON_CACHE.put(key, custom);
+                return custom;
+            }
         }
 
         PackageManager pm = context.getPackageManager();
