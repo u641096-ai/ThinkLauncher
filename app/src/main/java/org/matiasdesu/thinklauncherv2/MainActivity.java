@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
     private boolean showIcons;
     private boolean showAppNames;
     private int appNamePosition;
+    private int iconNameSpacing;
     private boolean monochromeIcons;
     private boolean dynamicIcons;
     private boolean forceMonochromeFallback;
@@ -603,7 +604,7 @@ public class MainActivity extends Activity {
             } else if (appNamePosition == AppNamePositionHelper.POSITION_TOP) {
                 iconPaddingTop = 8;
             } else if (appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
-                iconPaddingBottom = 8;
+                iconPaddingBottom = 0;
             }
         }
         iv.setPadding(iconPaddingLeft, iconPaddingTop, iconPaddingRight, iconPaddingBottom);
@@ -730,7 +731,7 @@ public class MainActivity extends Activity {
         if (showDate && dateVerticalPosition == 0) {
 
             String format = getDatePattern();
-            dateSdf = new SimpleDateFormat(format);
+            dateSdf = new SimpleDateFormat(format, dateFormat == 4 ? Locale.KOREAN : Locale.getDefault());
             dateView = new StrokeTextView(this);
             dateView.setId(View.generateViewId());
             updateDateText();
@@ -839,7 +840,7 @@ public class MainActivity extends Activity {
 
             if (showDate) {
                 String format = getDatePattern();
-                dateSdf = new SimpleDateFormat(format);
+                dateSdf = new SimpleDateFormat(format, dateFormat == 4 ? Locale.KOREAN : Locale.getDefault());
                 dateView = new StrokeTextView(this);
                 dateView.setId(View.generateViewId());
                 updateDateText();
@@ -2037,6 +2038,7 @@ public class MainActivity extends Activity {
         if (!showIcons)
             showAppNames = true;
         appNamePosition = prefs.getInt("app_name_position", AppNamePositionHelper.POSITION_RIGHT);
+        iconNameSpacing = prefs.getInt("icon_name_spacing", 4);
         monochromeIcons = prefs.getBoolean("monochrome_icons", false);
         dynamicIcons = prefs.getBoolean("dynamic_icons", false);
         forceMonochromeFallback = prefs.getBoolean("force_monochrome_fallback", false);
@@ -2259,6 +2261,7 @@ public class MainActivity extends Activity {
             if (!newShowIcons)
                 newShowAppNames = true;
             int newAppNamePosition = prefs.getInt("app_name_position", AppNamePositionHelper.POSITION_RIGHT);
+            int newIconNameSpacing = prefs.getInt("icon_name_spacing", 4);
             boolean newMonochromeIcons = prefs.getBoolean("monochrome_icons", false);
             boolean newDynamicIcons = prefs.getBoolean("dynamic_icons", false);
             boolean newForceMonochromeFallback = prefs.getBoolean("force_monochrome_fallback", false);
@@ -2286,7 +2289,8 @@ public class MainActivity extends Activity {
                     || newTimeEffect != timeEffect || newTimeEffectColor != timeEffectColor
                     || newDateEffect != dateEffect || newDateEffectColor != dateEffectColor
                     || newBatteryInfo != batteryInfo || newBatteryPosition != batteryPosition
-                    || newCalendarEventFontSize != calendarEventFontSize;
+                    || newCalendarEventFontSize != calendarEventFontSize
+                    || newIconNameSpacing != iconNameSpacing;
             boolean iconChanged = newIconEffect != iconEffect || newIconEffectColor != iconEffectColor;
             boolean wallpaperChanged = newHasWallpaper != hasWallpaper
                     || newWallpaperOffsetX != wallpaperOffsetX || newWallpaperOffsetY != wallpaperOffsetY
@@ -2408,6 +2412,7 @@ public class MainActivity extends Activity {
                 showIcons = newShowIcons;
                 showAppNames = newShowAppNames;
                 appNamePosition = newAppNamePosition;
+                iconNameSpacing = newIconNameSpacing;
                 monochromeIcons = newMonochromeIcons;
                 dynamicIcons = newDynamicIcons;
                 forceMonochromeFallback = newForceMonochromeFallback;
@@ -2820,6 +2825,17 @@ public class MainActivity extends Activity {
                     tv.setTypeface(null, boldText ? Typeface.BOLD : Typeface.NORMAL);
                     tv.setTextColor(getAppTextColorValue());
                     applyTextEffect(tv);
+                    if (tv.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                        LinearLayout.LayoutParams tvParams = (LinearLayout.LayoutParams) tv.getLayoutParams();
+                        tvParams.topMargin = (showIcons && showAppNames
+                                && appNamePosition == AppNamePositionHelper.POSITION_BOTTOM)
+                                        ? (int) android.util.TypedValue.applyDimension(
+                                                android.util.TypedValue.COMPLEX_UNIT_DIP,
+                                                iconNameSpacing,
+                                                getResources().getDisplayMetrics())
+                                        : 0;
+                        tv.setLayoutParams(tvParams);
+                    }
                 }
                 ImageView iv = getSlotImageView(slot);
                 if (iv != null) {
@@ -3225,16 +3241,21 @@ public class MainActivity extends Activity {
             slot.setGravity(Gravity.CENTER_VERTICAL);
         }
 
+        LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (showIcons && showAppNames && appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
+            tvParams.topMargin = (int) android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_DIP, iconNameSpacing, getResources().getDisplayMetrics());
+        }
         if (appNamePosition == AppNamePositionHelper.POSITION_LEFT && showIcons && showAppNames) {
             slot.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
-            tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            tv.setLayoutParams(tvParams);
         } else {
             slot.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
-            tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
+            tv.setLayoutParams(tvParams);
         }
         int vPadding = homeColumns == 1 ? 20 : 16;
         if (showAppNames) {
@@ -3242,7 +3263,7 @@ public class MainActivity extends Activity {
             int leftOuterPadding = homeColumns == 1 ? (showIcons ? 16 : 32) : (showIcons ? 8 : 16);
             if (appNamePosition == AppNamePositionHelper.POSITION_TOP
                     || appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
-                tv.setPadding(8, appNamePosition == AppNamePositionHelper.POSITION_TOP ? vPadding : 8, 8,
+                tv.setPadding(8, appNamePosition == AppNamePositionHelper.POSITION_TOP ? vPadding : 0, 8,
                         appNamePosition == AppNamePositionHelper.POSITION_BOTTOM ? vPadding : 8);
             } else {
                 tv.setPadding(leftOuterPadding, vPadding, 32, vPadding);
@@ -4442,13 +4463,14 @@ public class MainActivity extends Activity {
         applyTextEffect(tv);
         tv.setBackgroundColor(0);
 
-        if (appNamePosition == AppNamePositionHelper.POSITION_LEFT && showIcons && showAppNames) {
-            tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
-        } else {
-            tv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams tvParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (showIcons && showAppNames && appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
+            tvParams.topMargin = (int) android.util.TypedValue.applyDimension(
+                    android.util.TypedValue.COMPLEX_UNIT_DIP, iconNameSpacing, getResources().getDisplayMetrics());
         }
+        tv.setLayoutParams(tvParams);
 
         tv.setGravity(getHorizontalGravity(homeAlignment));
         tv.setMaxLines(1);
@@ -4463,7 +4485,7 @@ public class MainActivity extends Activity {
         int leftOuterPadding = homeColumns == 1 ? (showIcons ? 16 : 32) : (showIcons ? 8 : 16);
         if (appNamePosition == AppNamePositionHelper.POSITION_TOP
                 || appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
-            tv.setPadding(8, appNamePosition == AppNamePositionHelper.POSITION_TOP ? vPadding : 8, 8,
+            tv.setPadding(8, appNamePosition == AppNamePositionHelper.POSITION_TOP ? vPadding : 0, 8,
                     appNamePosition == AppNamePositionHelper.POSITION_BOTTOM ? vPadding : 8);
         } else {
             tv.setPadding(leftOuterPadding, vPadding, 32, vPadding);
@@ -4497,7 +4519,7 @@ public class MainActivity extends Activity {
                 } else if (appNamePosition == AppNamePositionHelper.POSITION_TOP) {
                     iconPaddingTop = 8;
                 } else if (appNamePosition == AppNamePositionHelper.POSITION_BOTTOM) {
-                    iconPaddingBottom = 8;
+                    iconPaddingBottom = 0;
                 }
             }
 
