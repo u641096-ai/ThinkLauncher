@@ -2339,7 +2339,9 @@ public class MainActivity extends Activity {
                     || newIconEffectColor != iconEffectColor;
 
             if (themeChanged || textChanged || layoutChanged || iconChanged || wallpaperChanged) {
-                rootLayout.setVisibility(View.INVISIBLE);
+                if (wallpaperChanged || themeChanged || layoutChanged) {
+                    rootLayout.setVisibility(View.INVISIBLE);
+                }
                 theme = newTheme;
                 customBgColor = newCustomBgColor;
                 customAccentColor = newCustomAccentColor;
@@ -2447,6 +2449,8 @@ public class MainActivity extends Activity {
 
             if (wallpaperChanged || themeChanged || layoutChanged) {
                 loadWallpaper();
+            } else {
+                rootLayout.setVisibility(View.VISIBLE);
             }
         }
 
