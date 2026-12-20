@@ -139,7 +139,7 @@ public class StockChartSettingsActivity extends AppCompatActivity {
         rootLayout.addView(scrollView);
 
         // --- 설정 항목들 ---
-        addToggleRow("2페이지 차트 표시", StockPrefsHelper.isStockPageEnabled(this), val -> {
+        addToggleRow("1페이지 차트 표시", StockPrefsHelper.isStockPageEnabled(this), val -> {
             StockPrefsHelper.setStockPageEnabled(this, val);
         });
 
