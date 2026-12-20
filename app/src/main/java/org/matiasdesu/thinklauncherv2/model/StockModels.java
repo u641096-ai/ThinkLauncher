@@ -11,6 +11,21 @@ public final class StockModels {
     private StockModels() {
     }
 
+    /** 차트 표시 기간(Yahoo range 값)을 달력상 초 단위 길이로 변환. 시간축 정렬에 사용. */
+    public static long rangeToSeconds(String range) {
+        long day = 24L * 60L * 60L;
+        if (range == null) return 92L * day;
+        switch (range) {
+            case "5d":  return 7L * day;
+            case "1mo": return 31L * day;
+            case "3mo": return 92L * day;
+            case "6mo": return 183L * day;
+            case "1y":  return 366L * day;
+            case "5y":  return 1827L * day;
+            default:    return 92L * day;
+        }
+    }
+
     public static class ChartPoint {
         public final long timestampSec;
         public final double close;
@@ -139,8 +154,8 @@ public final class StockModels {
 
     public static class MacroSnapshot {
         public String usdKrwText = "--";
-        public String krRateText = "--";
-        public String usRateText = "--";
+        public String usRateText = "--";   // 미국 10년물 금리(US10Y)
+        public String vxnText = "--";      // 나스닥 변동성 지수(VXN)
         public String fetchedDate = "";
         public long fetchedAtMillis = 0L;
 
@@ -148,8 +163,8 @@ public final class StockModels {
             JSONObject obj = new JSONObject();
             try {
                 obj.put("usdKrwText", usdKrwText);
-                obj.put("krRateText", krRateText);
                 obj.put("usRateText", usRateText);
+                obj.put("vxnText", vxnText);
                 obj.put("fetchedDate", fetchedDate);
                 obj.put("fetchedAt", fetchedAtMillis);
             } catch (Exception ignored) {
@@ -165,8 +180,8 @@ public final class StockModels {
                 JSONObject obj = new JSONObject(jsonStr);
                 MacroSnapshot snap = new MacroSnapshot();
                 snap.usdKrwText = obj.optString("usdKrwText", "--");
-                snap.krRateText = obj.optString("krRateText", "--");
                 snap.usRateText = obj.optString("usRateText", "--");
+                snap.vxnText = obj.optString("vxnText", "--");
                 snap.fetchedDate = obj.optString("fetchedDate", "");
                 snap.fetchedAtMillis = obj.optLong("fetchedAt", 0L);
                 return snap;
