@@ -30,6 +30,7 @@ public final class StockModels {
         public double prevDayClose = 0.0;
         public List<ChartPoint> points = new ArrayList<>();
         public String fetchedDate = "";
+        public long fetchedAtMillis = 0L;
         public boolean success = false;
         public String errorMessage = "";
 
@@ -38,6 +39,40 @@ public final class StockModels {
                 return 0.0;
             }
             return ((currentPrice - prevDayClose) / prevDayClose) * 100.0;
+        }
+
+        /** 표시 기간 내 최고 종가(현재가가 더 높으면 현재가). 없으면 0. */
+        public double getPeakPrice() {
+            double peak = 0.0;
+            for (ChartPoint p : points) {
+                if (p.close > peak) peak = p.close;
+            }
+            if (currentPrice > peak) peak = currentPrice;
+            return peak;
+        }
+
+        /** 표시 기간 내 최저 종가(현재가가 더 낮으면 현재가). 없으면 0. */
+        public double getTroughPrice() {
+            double trough = Double.MAX_VALUE;
+            for (ChartPoint p : points) {
+                if (p.close > 0.0 && p.close < trough) trough = p.close;
+            }
+            if (currentPrice > 0.0 && currentPrice < trough) trough = currentPrice;
+            return trough == Double.MAX_VALUE ? 0.0 : trough;
+        }
+
+        /** 전고점 대비 변동율(%) — 0 이하 값. */
+        public double getFromPeakPercent() {
+            double peak = getPeakPrice();
+            if (peak <= 0.0 || currentPrice <= 0.0) return 0.0;
+            return ((currentPrice - peak) / peak) * 100.0;
+        }
+
+        /** 전저점 대비 변동율(%) — 0 이상 값. */
+        public double getFromTroughPercent() {
+            double trough = getTroughPrice();
+            if (trough <= 0.0 || currentPrice <= 0.0) return 0.0;
+            return ((currentPrice - trough) / trough) * 100.0;
         }
 
         public JSONObject toJson() {
@@ -50,6 +85,7 @@ public final class StockModels {
                 obj.put("currentPrice", currentPrice);
                 obj.put("prevDayClose", prevDayClose);
                 obj.put("fetchedDate", fetchedDate);
+                obj.put("fetchedAt", fetchedAtMillis);
                 obj.put("success", success);
                 obj.put("errorMessage", errorMessage);
                 JSONArray arr = new JSONArray();
@@ -79,6 +115,7 @@ public final class StockModels {
                 data.currentPrice = obj.optDouble("currentPrice", 0.0);
                 data.prevDayClose = obj.optDouble("prevDayClose", 0.0);
                 data.fetchedDate = obj.optString("fetchedDate", "");
+                data.fetchedAtMillis = obj.optLong("fetchedAt", 0L);
                 data.success = obj.optBoolean("success", false);
                 data.errorMessage = obj.optString("errorMessage", "");
                 JSONArray arr = obj.optJSONArray("points");
@@ -105,6 +142,7 @@ public final class StockModels {
         public String krRateText = "--";
         public String usRateText = "--";
         public String fetchedDate = "";
+        public long fetchedAtMillis = 0L;
 
         public String toJsonString() {
             JSONObject obj = new JSONObject();
@@ -113,6 +151,7 @@ public final class StockModels {
                 obj.put("krRateText", krRateText);
                 obj.put("usRateText", usRateText);
                 obj.put("fetchedDate", fetchedDate);
+                obj.put("fetchedAt", fetchedAtMillis);
             } catch (Exception ignored) {
             }
             return obj.toString();
@@ -129,6 +168,7 @@ public final class StockModels {
                 snap.krRateText = obj.optString("krRateText", "--");
                 snap.usRateText = obj.optString("usRateText", "--");
                 snap.fetchedDate = obj.optString("fetchedDate", "");
+                snap.fetchedAtMillis = obj.optLong("fetchedAt", 0L);
                 return snap;
             } catch (Exception e) {
                 return null;
