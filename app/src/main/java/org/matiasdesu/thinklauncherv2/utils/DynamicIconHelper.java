@@ -37,8 +37,11 @@ public class DynamicIconHelper {
         ICON_CACHE.evictAll();
     }
 
-    // ---- Custom icons: Android/data/<package>/files/icons/<packageName>.png ----
+    // ---- Custom icons ----
+    // 1st: <internal storage>/ThinkLauncher/icons/<packageName>.png
+    // 2nd: Android/data/<this app>/files/icons/<packageName>.png
     private static final String CUSTOM_ICON_DIR = "icons";
+    private static final String CUSTOM_ICON_PUBLIC_DIR = "ThinkLauncher/icons";
     private static final String[] CUSTOM_ICON_EXTS = { ".png", ".webp", ".jpg", ".jpeg" };
     private static final int CUSTOM_ICON_MAX_PX = 256;
     private static File customIconDir;
@@ -54,10 +57,16 @@ public class DynamicIconHelper {
         return customIconDir;
     }
 
-    /** Returns the user-provided icon file for this package, or null if none exists. */
-    private static File findCustomIconFile(Context context, String packageName) {
-        File dir = getCustomIconDir(context);
-        if (dir == null || packageName == null) {
+    private static File getPublicIconDir() {
+        try {
+            return new File(android.os.Environment.getExternalStorageDirectory(), CUSTOM_ICON_PUBLIC_DIR);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static File findIconIn(File dir, String packageName) {
+        if (dir == null) {
             return null;
         }
         for (String ext : CUSTOM_ICON_EXTS) {
@@ -67,6 +76,18 @@ public class DynamicIconHelper {
             }
         }
         return null;
+    }
+
+    /** Returns the user-provided icon file for this package, or null if none exists. */
+    private static File findCustomIconFile(Context context, String packageName) {
+        if (packageName == null) {
+            return null;
+        }
+        File f = findIconIn(getPublicIconDir(), packageName);
+        if (f != null) {
+            return f;
+        }
+        return findIconIn(getCustomIconDir(context), packageName);
     }
 
     /** Decodes the custom icon (downscaled) as-is; returns null if it can't be decoded. */
