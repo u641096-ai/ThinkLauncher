@@ -4,8 +4,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -13,6 +17,7 @@ import org.matiasdesu.thinklauncherv2.MainActivity;
 import org.matiasdesu.thinklauncherv2.R;
 import org.matiasdesu.thinklauncherv2.utils.AppNamePositionHelper;
 import org.matiasdesu.thinklauncherv2.utils.IconShapeHelper;
+import org.matiasdesu.thinklauncherv2.utils.RepeatListener;
 import org.matiasdesu.thinklauncherv2.utils.TextWidthHelper;
 import org.matiasdesu.thinklauncherv2.utils.ThemeUtils;
 import android.widget.ImageButton;
@@ -25,6 +30,8 @@ public class IconSettingsActivity extends BaseSettingsActivity {
     private boolean showIcons;
     private boolean showAppNames;
     private int appNamePosition;
+    private int iconNameSpacing;
+    private LinearLayout iconNameSpacingLayout;
     private boolean monochromeIcons;
     private boolean dynamicIcons;
     private boolean forceMonochromeFallback;
@@ -69,6 +76,7 @@ public class IconSettingsActivity extends BaseSettingsActivity {
         if (!showIcons)
             showAppNames = true;
         appNamePosition = prefs.getInt("app_name_position", AppNamePositionHelper.POSITION_RIGHT);
+        iconNameSpacing = prefs.getInt("icon_name_spacing", 4);
         monochromeIcons = prefs.getBoolean("monochrome_icons", false);
         dynamicIcons = prefs.getBoolean("dynamic_icons", false);
         forceMonochromeFallback = prefs.getBoolean("force_monochrome_fallback", false);
@@ -101,6 +109,8 @@ public class IconSettingsActivity extends BaseSettingsActivity {
         appNamePositionValueTv.setMinWidth(
                 TextWidthHelper.getMaxTextWidthPx(appNamePositionValueTv, AppNamePositionHelper.POSITION_NAMES));
         appNamePositionLayout.setVisibility(showAppNames ? View.VISIBLE : View.GONE);
+
+        createIconNameSpacingRow(iconOptionsLayout, appNamePositionLayout);
 
         View monochromeIconsContainer = findViewById(R.id.monochrome_icons_container);
         TextView monochromeIconsValueTv = monochromeIconsContainer.findViewById(R.id.value_text);
@@ -243,12 +253,14 @@ public class IconSettingsActivity extends BaseSettingsActivity {
             appNamePosition = AppNamePositionHelper.getPreviousPosition(appNamePosition);
             appNamePositionValueTv.setText(AppNamePositionHelper.getPositionName(appNamePosition));
             prefs.edit().putInt("app_name_position", appNamePosition).apply();
+            refreshPagination();
         });
 
         plusAppNamePositionBtn.setOnClickListener(v -> {
             appNamePosition = AppNamePositionHelper.getNextPosition(appNamePosition);
             appNamePositionValueTv.setText(AppNamePositionHelper.getPositionName(appNamePosition));
             prefs.edit().putInt("app_name_position", appNamePosition).apply();
+            refreshPagination();
         });
 
         minusMonochromeBtn.setOnClickListener(v -> {
@@ -268,8 +280,6 @@ public class IconSettingsActivity extends BaseSettingsActivity {
             dynamicIconsValueTv.setText(dynamicIcons ? "ON" : "OFF");
             forceMonochromeFallbackLayout.setVisibility(dynamicIcons ? View.VISIBLE : View.GONE);
             dynamicColorsLayout.setVisibility(dynamicIcons ? View.VISIBLE : View.GONE);
-            // iconBackgroundLayout is always visible now
-            // iconShapeLayout visibility depends only on iconBackground
             prefs.edit().putBoolean("dynamic_icons", dynamicIcons).apply();
             refreshPagination();
         });
@@ -279,8 +289,6 @@ public class IconSettingsActivity extends BaseSettingsActivity {
             dynamicIconsValueTv.setText(dynamicIcons ? "ON" : "OFF");
             forceMonochromeFallbackLayout.setVisibility(dynamicIcons ? View.VISIBLE : View.GONE);
             dynamicColorsLayout.setVisibility(dynamicIcons ? View.VISIBLE : View.GONE);
-             // iconBackgroundLayout is always visible now
-            // iconShapeLayout visibility depends only on iconBackground
             prefs.edit().putBoolean("dynamic_icons", dynamicIcons).apply();
             refreshPagination();
         });
@@ -380,12 +388,90 @@ public class IconSettingsActivity extends BaseSettingsActivity {
         initPagination(this::refreshVisibility);
     }
 
+    private void createIconNameSpacingRow(LinearLayout parent, View afterView) {
+        float d = getResources().getDisplayMetrics().density;
+        int textColor = ThemeUtils.getTextColor(theme, this);
+
+        iconNameSpacingLayout = new LinearLayout(this);
+        iconNameSpacingLayout.setOrientation(LinearLayout.HORIZONTAL);
+        iconNameSpacingLayout.setGravity(Gravity.CENTER_VERTICAL);
+        iconNameSpacingLayout.setMinimumHeight(Math.round(64 * d));
+        int padH = Math.round(16 * d);
+        int padV = Math.round(12 * d);
+        iconNameSpacingLayout.setPadding(padH, padV, padH, padV);
+        iconNameSpacingLayout.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView labelTv = new TextView(this);
+        labelTv.setText("App Name Spacing:");
+        labelTv.setTextColor(textColor);
+        labelTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        labelTv.setTypeface(null, Typeface.BOLD);
+        labelTv.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView minusBtn = new TextView(this);
+        minusBtn.setText("-");
+        minusBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        minusBtn.setTypeface(null, Typeface.BOLD);
+        minusBtn.setGravity(Gravity.CENTER);
+        int btnSize = Math.round(40 * d);
+        minusBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
+        ThemeUtils.applyButtonTheme(minusBtn, theme, this);
+
+        TextView valueTv = new TextView(this);
+        valueTv.setText(String.valueOf(iconNameSpacing));
+        valueTv.setTextColor(textColor);
+        valueTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        valueTv.setTypeface(null, Typeface.BOLD);
+        valueTv.setGravity(Gravity.CENTER);
+        valueTv.setMinWidth(TextWidthHelper.getMaxTextWidthPx(valueTv, new String[] { "40" }) + Math.round(16 * d));
+
+        TextView plusBtn = new TextView(this);
+        plusBtn.setText("+");
+        plusBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        plusBtn.setTypeface(null, Typeface.BOLD);
+        plusBtn.setGravity(Gravity.CENTER);
+        plusBtn.setLayoutParams(new LinearLayout.LayoutParams(btnSize, btnSize));
+        ThemeUtils.applyButtonTheme(plusBtn, theme, this);
+
+        minusBtn.setOnTouchListener(new RepeatListener(v -> {
+            if (iconNameSpacing > 0) {
+                iconNameSpacing--;
+                valueTv.setText(String.valueOf(iconNameSpacing));
+                prefs.edit().putInt("icon_name_spacing", iconNameSpacing).apply();
+            }
+        }));
+
+        plusBtn.setOnTouchListener(new RepeatListener(v -> {
+            if (iconNameSpacing < 40) {
+                iconNameSpacing++;
+                valueTv.setText(String.valueOf(iconNameSpacing));
+                prefs.edit().putInt("icon_name_spacing", iconNameSpacing).apply();
+            }
+        }));
+
+        iconNameSpacingLayout.addView(labelTv);
+        iconNameSpacingLayout.addView(minusBtn);
+        iconNameSpacingLayout.addView(valueTv);
+        iconNameSpacingLayout.addView(plusBtn);
+
+        int idx = parent.indexOfChild(afterView);
+        parent.addView(iconNameSpacingLayout, idx >= 0 ? idx + 1 : parent.getChildCount());
+    }
+
     private void refreshVisibility() {
         LinearLayout iconOptionsLayout = findViewById(R.id.icon_options_layout);
         iconOptionsLayout.setVisibility(showIcons ? View.VISIBLE : View.GONE);
 
         LinearLayout appNamePositionLayout = findViewById(R.id.app_name_position_layout);
         appNamePositionLayout.setVisibility(showAppNames ? View.VISIBLE : View.GONE);
+
+        if (iconNameSpacingLayout != null) {
+            iconNameSpacingLayout.setVisibility(
+                    (showAppNames && appNamePosition == AppNamePositionHelper.POSITION_BOTTOM)
+                            ? View.VISIBLE : View.GONE);
+        }
 
         LinearLayout iconEffectColorLayout = findViewById(R.id.icon_effect_color_layout);
         iconEffectColorLayout.setVisibility(iconEffect > 0 ? View.VISIBLE : View.GONE);
