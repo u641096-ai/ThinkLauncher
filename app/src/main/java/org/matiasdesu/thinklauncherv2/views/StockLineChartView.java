@@ -3,7 +3,6 @@ package org.matiasdesu.thinklauncherv2.views;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -18,7 +17,6 @@ public class StockLineChartView extends View {
 
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint baselinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path linePath = new Path();
@@ -28,6 +26,7 @@ public class StockLineChartView extends View {
     private boolean logScale = false;
     private String statusText = "";
     private int bgColor = Color.TRANSPARENT;
+    private boolean showBorder = true;
 
     public StockLineChartView(Context context) {
         super(context);
@@ -52,12 +51,6 @@ public class StockLineChartView extends View {
         linePaint.setStrokeJoin(Paint.Join.ROUND);
         linePaint.setColor(Color.BLACK);
 
-        baselinePaint.setStyle(Paint.Style.STROKE);
-        baselinePaint.setStrokeWidth(1f * density);
-        baselinePaint.setPathEffect(new DashPathEffect(new float[]{ 6f * density, 6f * density }, 0f));
-        baselinePaint.setColor(Color.BLACK);
-        baselinePaint.setAlpha(100);
-
         dotPaint.setStyle(Paint.Style.FILL);
         dotPaint.setColor(Color.BLACK);
 
@@ -66,12 +59,15 @@ public class StockLineChartView extends View {
         textPaint.setColor(Color.BLACK);
     }
 
+    public void setShowBorder(boolean show) {
+        this.showBorder = show;
+        invalidate();
+    }
+
     public void setStyle(int lineColor, int backgroundColor, float textSizePx) {
         this.bgColor = backgroundColor;
         borderPaint.setColor(lineColor);
         linePaint.setColor(lineColor);
-        baselinePaint.setColor(lineColor);
-        baselinePaint.setAlpha(100);
         dotPaint.setColor(lineColor);
         textPaint.setColor(lineColor);
         if (textSizePx > 0f) {
@@ -108,7 +104,9 @@ public class StockLineChartView extends View {
         if (bgColor != Color.TRANSPARENT) {
             canvas.drawColor(bgColor);
         }
-        canvas.drawRect(boxRect, borderPaint);
+        if (showBorder) {
+            canvas.drawRect(boxRect, borderPaint);
+        }
 
         if (data == null || !data.success || data.points == null || data.points.size() < 2) {
             if (!statusText.isEmpty()) {
@@ -143,15 +141,6 @@ public class StockLineChartView extends View {
         float padY = 8f * density;
         float drawW = Math.max(1f, w - padX * 2f);
         float drawH = Math.max(1f, h - padY * 2f);
-
-        // 시작점 기준선 (기간 시작 가격 대비 상승/하락 시각 비교용 점선)
-        double firstRaw = pts.get(0).close;
-        if (firstRaw > 0.0) {
-            double firstVal = logScale ? Math.log(firstRaw) : firstRaw;
-            float baseRatio = (float) ((firstVal - minVal) / (maxVal - minVal));
-            float baseY = padY + drawH * (1f - baseRatio);
-            canvas.drawLine(padX, baseY, w - padX, baseY, baselinePaint);
-        }
 
         linePath.reset();
         float lastX = padX;
