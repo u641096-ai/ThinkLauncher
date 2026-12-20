@@ -155,8 +155,8 @@ public class StockLineChartView extends View {
             maxVal += 1.0;
         }
 
-        // 좌측 텍스트와 붙어 보이도록 왼쪽 여백은 최소화
-        float padL = 2f * density;
+        // 좌측 텍스트와 간격을 띄우기 위한 왼쪽 여백
+        float padL = 6f * density;
         float padR = 7f * density;
         float padY = 8f * density;
         float drawW = Math.max(1f, w - padL - padR);
