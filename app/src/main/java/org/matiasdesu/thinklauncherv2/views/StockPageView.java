@@ -26,7 +26,7 @@ import java.util.Locale;
  * 2페이지(차트 페이지)
  *  1행: [갱신 시각]                         [갱신] 버튼
  *  2행: 기본 지표 박스 (USD: ₩1,345 / US10Y: 4.98% / VXN: 23.5)
- *  3~: 차트 카드 (종목이 입력된 개수만큼 남은 세로 공간을 균등 분할)
+ *  3~: 차트 카드 (종목이 입력된 개수만큼 남은 세로 공간을 균등 분할, 최대 5개)
  *      카드 = 좌측 정보 열(종목명, $현재가, DD-34.9%, UP+120.4%, TF 1Y) + 우측 차트
  *      정보 열은 글씨 크기에 맞춰 폭이 자동 조정되고, 차트가 나머지 폭을 모두 사용한다.
  */
@@ -145,7 +145,7 @@ public class StockPageView extends FrameLayout {
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
             if (i < StockPrefsHelper.CHART_COUNT - 1) {
-                cardParams.bottomMargin = Math.round(8 * density);
+                cardParams.bottomMargin = Math.round(6 * density);
             }
             card.setLayoutParams(cardParams);
 
@@ -153,9 +153,9 @@ public class StockPageView extends FrameLayout {
             LinearLayout info = new LinearLayout(context);
             info.setOrientation(LinearLayout.VERTICAL);
             info.setGravity(Gravity.CENTER_VERTICAL);
-            // 글씨 크기에 맞춰 폭이 정해지고(WRAP_CONTENT), 오른쪽 여백은 최소화해 차트와 붙인다.
-            info.setPadding(Math.round(8 * density), Math.round(6 * density),
-                    Math.round(2 * density), Math.round(6 * density));
+            // 텍스트와 차트 사이 간격을 충분히 확보한다.
+            info.setPadding(Math.round(8 * density), Math.round(4 * density),
+                    Math.round(12 * density), Math.round(4 * density));
             info.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
@@ -211,6 +211,7 @@ public class StockPageView extends FrameLayout {
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setGravity(Gravity.START);
+        tv.setIncludeFontPadding(false);
         // 정보 열이 화면의 절반을 넘지 않도록 상한을 둔다(넘으면 말줄임)
         tv.setMaxWidth(Math.round(context.getResources().getDisplayMetrics().widthPixels * 0.5f));
         tv.setLayoutParams(new LinearLayout.LayoutParams(
@@ -244,7 +245,7 @@ public class StockPageView extends FrameLayout {
 
         int textSp = StockPrefsHelper.getTextSizeSp(context);          // 차트 정보 열 글씨 크기
         int macroSp = StockPrefsHelper.getMacroTextSizeSp(context);    // 상단 지표 글씨 크기
-        int headerSp = Math.max(10, Math.min(textSp, macroSp) - 1);
+        int headerSp = Math.max(8, textSp - 1);
         int typeStyle = boldText ? Typeface.BOLD : Typeface.NORMAL;
         int boxFill = hasWallpaper ? Color.TRANSPARENT : bgColor;
 
@@ -283,7 +284,7 @@ public class StockPageView extends FrameLayout {
 
         // 차트 카드
         float chartStatusPx = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP, Math.max(10, textSp - 2), context.getResources().getDisplayMetrics());
+                TypedValue.COMPLEX_UNIT_SP, Math.max(8, textSp - 2), context.getResources().getDisplayMetrics());
 
         int lastActive = -1;
         for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
@@ -296,7 +297,7 @@ public class StockPageView extends FrameLayout {
             boolean active = symbol != null && !symbol.trim().isEmpty();
             chartContainers[i].setVisibility(active ? View.VISIBLE : View.GONE);
             LinearLayout.LayoutParams cardLp = (LinearLayout.LayoutParams) chartContainers[i].getLayoutParams();
-            cardLp.bottomMargin = (i < lastActive) ? Math.round(8 * density) : 0;
+            cardLp.bottomMargin = (i < lastActive) ? Math.round(6 * density) : 0;
             chartContainers[i].setLayoutParams(cardLp);
             chartContainers[i].setBackground(makeBox(boxFill, textColor, density));
 
@@ -314,10 +315,6 @@ public class StockPageView extends FrameLayout {
                 tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
                 tv.setTypeface(null, typeStyle);
             }
-
-            periodViews[i].setTextColor(textColor);
-            periodViews[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, textSp);
-            periodViews[i].setTypeface(null, typeStyle);
 
             chartViews[i].setStyle(textColor, Color.TRANSPARENT, chartStatusPx);
         }
