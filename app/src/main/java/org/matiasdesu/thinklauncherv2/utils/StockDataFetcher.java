@@ -40,8 +40,8 @@ public final class StockDataFetcher {
         EXECUTOR.execute(() -> {
             StockModels.MacroSnapshot macro = loadMacro(appCtx, forceRefresh);
             StockModels.StockChartData[] charts = new StockModels.StockChartData[StockPrefsHelper.CHART_COUNT];
-            String range = StockPrefsHelper.getRange(appCtx);
             for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
+                String range = StockPrefsHelper.getRange(appCtx, i);
                 charts[i] = loadChart(appCtx, i, range, forceRefresh);
             }
             MAIN.post(() -> {
@@ -54,23 +54,19 @@ public final class StockDataFetcher {
 
     private static StockModels.MacroSnapshot loadMacro(Context context, boolean forceRefresh) {
         boolean needUsd = StockPrefsHelper.showUsdKrw(context);
-        boolean needKr = StockPrefsHelper.showKrRate(context);
-        boolean needUs = StockPrefsHelper.showUsRate(context);
+        boolean needUs10y = StockPrefsHelper.showUsRate(context);
+        boolean needVxn = StockPrefsHelper.showVxn(context);
 
         StockModels.MacroSnapshot cached = StockPrefsHelper.getCachedMacro(context);
         if (!forceRefresh && StockPrefsHelper.isMacroCacheFreshToday(context) && cached != null) {
-            String customKr = StockPrefsHelper.getKrRateCustom(context);
-            if (!customKr.isEmpty()) {
-                cached.krRateText = formatRateText(customKr);
-            }
             return cached;
         }
 
         StockModels.MacroSnapshot snap = new StockModels.MacroSnapshot();
         if (cached != null) {
             snap.usdKrwText = cached.usdKrwText;
-            snap.krRateText = cached.krRateText;
             snap.usRateText = cached.usRateText;
+            snap.vxnText = cached.vxnText;
             snap.fetchedDate = cached.fetchedDate;
             snap.fetchedAtMillis = cached.fetchedAtMillis;
         }
@@ -79,35 +75,28 @@ public final class StockDataFetcher {
         if (needUsd) {
             Double usd = fetchYahooLatestPrice("KRW=X");
             if (usd != null && usd > 0) {
-                snap.usdKrwText = String.format(Locale.US, "%,.1f", usd);
+                snap.usdKrwText = String.format(Locale.US, "%,.0f", usd);
                 anyFetched = true;
             }
         }
-        if (needKr) {
-            String customKr = StockPrefsHelper.getKrRateCustom(context);
-            if (!customKr.isEmpty()) {
-                snap.krRateText = formatRateText(customKr);
+        if (needUs10y) {
+            Double y10 = fetchYahooLatestPrice("^TNX");
+            if (y10 != null && y10 > 0) {
+                // 과거에는 ^TNX가 금리x10 형태(예: 42.5)로 오는 경우가 있어 보정
+                if (y10 > 20.0) y10 = y10 / 10.0;
+                snap.usRateText = String.format(Locale.US, "%.2f%%", y10);
                 anyFetched = true;
-            } else {
-                Double krRate = fetchFredLatest("IRSTCB01KRM156N");
-                if (krRate != null) {
-                    snap.krRateText = String.format(Locale.US, "%.2f%%", krRate);
-                    anyFetched = true;
-                }
             }
         }
-        if (needUs) {
-            Double usRate = fetchNyFedEffr();
-            if (usRate == null) {
-                usRate = fetchYahooLatestPrice("^IRX");
-            }
-            if (usRate != null) {
-                snap.usRateText = String.format(Locale.US, "%.2f%%", usRate);
+        if (needVxn) {
+            Double vxn = fetchYahooLatestPrice("^VXN");
+            if (vxn != null && vxn > 0) {
+                snap.vxnText = String.format(Locale.US, "%.1f", vxn);
                 anyFetched = true;
             }
         }
 
-        if (anyFetched || (!needUsd && !needKr && !needUs)) {
+        if (anyFetched || (!needUsd && !needUs10y && !needVxn)) {
             snap.fetchedDate = StockPrefsHelper.getTodayDateKey();
             snap.fetchedAtMillis = System.currentTimeMillis();
             StockPrefsHelper.saveCachedMacro(context, snap);
