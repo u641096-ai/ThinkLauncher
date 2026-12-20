@@ -1,3 +1,9 @@
+
+진행해
+5:37 PM
+`MainActivity.java` 전체 코드입니다. 그대로 전체 선택해서 덮어쓰기 하시면 됩니다.
+
+```java
 package org.matiasdesu.thinklauncherv2;
 
 import android.app.Activity;
@@ -1948,12 +1954,10 @@ public class MainActivity extends Activity {
         }
         if (topView != null) {
             mainParams.addRule(RelativeLayout.BELOW, topView.getId());
-        } else if (showSettingsButton == 1 || showSearchButton == 1) {
-            if (showSearchButton == 1) {
-                mainParams.addRule(RelativeLayout.BELOW, searchButton.getId());
-            } else {
-                mainParams.addRule(RelativeLayout.BELOW, settingsButton.getId());
-            }
+        } else if (searchButton != null) {
+            mainParams.addRule(RelativeLayout.BELOW, searchButton.getId());
+        } else if (settingsButton != null) {
+            mainParams.addRule(RelativeLayout.BELOW, settingsButton.getId());
         } else {
             mainParams.addRule(RelativeLayout.CENTER_IN_PARENT);
         }
@@ -2974,43 +2978,14 @@ public class MainActivity extends Activity {
         appPackages.clear();
         appLabels.addAll(homePagesManager.getAppLabels());
         appPackages.addAll(homePagesManager.getAppPackages());
-        if (timeView != null) {
-            rootLayout.removeView(timeView);
-            timeView = null;
-        }
-        if (dateView != null) {
-            rootLayout.removeView(dateView);
-            dateView = null;
-        }
-        if (calendarEventView != null) {
-            rootLayout.removeView(calendarEventView);
-            calendarEventView = null;
-        }
-        if (settingsButton != null) {
-            rootLayout.removeView(settingsButton);
-            settingsButton = null;
-        }
-        if (searchButton != null) {
-            rootLayout.removeView(searchButton);
-            searchButton = null;
-        }
         mainLayout.removeAllViews();
         int totalApps = homeColumns * maxApps;
         appSlots = new LinearLayout[totalApps];
-        int bgColor = ThemeUtils.getBgColor(theme, this);
-        this.textColor = ThemeUtils.getTextColor(theme, this);
-        if (!isStockPageShowing() && (timePosition == 1 || datePosition != 0)) {
-            createTimeViews(bgColor, textColor);
-        }
         createHomeLayout();
-        if (!isStockPageShowing()) {
-            createSettingsButton(bgColor, textColor);
-            createSearchButton(bgColor, textColor);
-        }
         refreshAppBar();
         refreshDock();
         refreshMusicDock();
-        adjustMainLayoutPosition();
+        syncTopViewsForCurrentPage();
     }
 
     @Override
@@ -4070,10 +4045,56 @@ public class MainActivity extends Activity {
         appLabels.addAll(homePagesManager.getAppLabels());
         appPackages.addAll(homePagesManager.getAppPackages());
 
+        syncTopViewsForCurrentPage();
         createHomeLayout();
 
         EinkRefreshHelper.refreshEink(getWindow(), getSharedPreferences("prefs", MODE_PRIVATE),
                 getSharedPreferences("prefs", MODE_PRIVATE).getInt("eink_refresh_delay", 100));
+    }
+
+    private void syncTopViewsForCurrentPage() {
+        if (timeView != null) {
+            rootLayout.removeView(timeView);
+            timeView = null;
+        }
+        if (dateView != null) {
+            rootLayout.removeView(dateView);
+            dateView = null;
+        }
+        if (calendarEventView != null) {
+            rootLayout.removeView(calendarEventView);
+            calendarEventView = null;
+        }
+        if (settingsButton != null) {
+            rootLayout.removeView(settingsButton);
+            settingsButton = null;
+        }
+        if (searchButton != null) {
+            rootLayout.removeView(searchButton);
+            searchButton = null;
+        }
+
+        int bgColor = ThemeUtils.getBgColor(theme, this);
+        this.textColor = ThemeUtils.getTextColor(theme, this);
+        if (!isStockPageShowing() && (timePosition == 1 || datePosition != 0)) {
+            createTimeViews(bgColor, textColor);
+        }
+        if (!isStockPageShowing()) {
+            createSettingsButton(bgColor, textColor);
+            createSearchButton(bgColor, textColor);
+        }
+        adjustMainLayoutPosition();
+        applyWindowInsetsToUI(statusBarInset, navBarInset);
+        if (appBarView != null && appBarView.getParent() == rootLayout) {
+            appBarView.bringToFront();
+        }
+        if (dockView != null && dockView.getParent() == rootLayout) {
+            dockView.bringToFront();
+        }
+        if (musicDockView != null && musicDockView.getParent() == rootLayout) {
+            musicDockView.bringToFront();
+        }
+        FontHelper.applyToViewTree(this, rootLayout);
     }
 
     private void loadWallpaper() {
@@ -4294,9 +4315,11 @@ public class MainActivity extends Activity {
                     (showSearchButton == 1 && searchButton != null);
 
             boolean stockShowing = isStockPageShowing();
+            int effectiveLeftPx = stockShowing ? 0 : homePaddingLeftPx;
+            int effectiveRightPx = stockShowing ? 0 : homePaddingRightPx;
             int effectiveTopPx = 0;
             if (!hasTopAnchor) {
-                effectiveTopPx = homePaddingTopPx;
+                effectiveTopPx = stockShowing ? 0 : homePaddingTopPx;
                 if ((homeVerticalAlignment == 0 || stockShowing) && topInset > 0) {
                     effectiveTopPx += topInset;
                 }
@@ -4308,7 +4331,7 @@ public class MainActivity extends Activity {
                     ? (int) android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP, 48,
                             getResources().getDisplayMetrics())
                     : 0;
-            int effectiveBottomPx = homePaddingBottomPx + bottomBarHeight + bottomInset;
+            int effectiveBottomPx = (stockShowing ? 0 : homePaddingBottomPx) + bottomBarHeight + bottomInset;
 
             if (dockView != null && dockView.getParent() == rootLayout) {
                 SharedPreferences dockPrefs = getSharedPreferences("prefs", MODE_PRIVATE);
@@ -4325,11 +4348,11 @@ public class MainActivity extends Activity {
                 effectiveBottomPx += dockHeight + (int) (8 * density);
             }
 
-            if (mainLayout.getPaddingLeft() != homePaddingLeftPx ||
+            if (mainLayout.getPaddingLeft() != effectiveLeftPx ||
                     mainLayout.getPaddingTop() != effectiveTopPx ||
-                    mainLayout.getPaddingRight() != homePaddingRightPx ||
+                    mainLayout.getPaddingRight() != effectiveRightPx ||
                     mainLayout.getPaddingBottom() != effectiveBottomPx) {
-                mainLayout.setPadding(homePaddingLeftPx, effectiveTopPx, homePaddingRightPx, effectiveBottomPx);
+                mainLayout.setPadding(effectiveLeftPx, effectiveTopPx, effectiveRightPx, effectiveBottomPx);
             }
         }
     }
