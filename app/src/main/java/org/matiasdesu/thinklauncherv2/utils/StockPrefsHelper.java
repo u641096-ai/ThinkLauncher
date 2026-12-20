@@ -11,7 +11,7 @@ import java.util.Locale;
 
 public final class StockPrefsHelper {
 
-    public static final int CHART_COUNT = 3;
+    public static final int CHART_COUNT = 5;
     public static final String[] RANGES = { "5d", "1mo", "3mo", "6mo", "1y", "5y" };
     public static final String[] RANGE_LABELS = { "5일", "1개월", "3개월", "6개월", "1년", "5년" };
     public static final String[] RANGE_SHORT = { "5D", "1M", "3M", "6M", "1Y", "5Y" };
