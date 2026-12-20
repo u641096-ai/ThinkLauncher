@@ -14,6 +14,7 @@ public final class StockPrefsHelper {
     public static final int CHART_COUNT = 3;
     public static final String[] RANGES = { "5d", "1mo", "3mo", "6mo", "1y", "5y" };
     public static final String[] RANGE_LABELS = { "5일", "1개월", "3개월", "6개월", "1년", "5년" };
+    public static final String[] RANGE_SHORT = { "5D", "1M", "3M", "6M", "1Y", "5Y" };
 
     private static final String PREFS_NAME = "prefs";
 
@@ -42,22 +43,6 @@ public final class StockPrefsHelper {
 
     public static void setShowUsdKrw(Context context, boolean show) {
         prefs(context).edit().putBoolean("stock_show_usdkrw", show).apply();
-    }
-
-    public static boolean showKrRate(Context context) {
-        return prefs(context).getBoolean("stock_show_kr_rate", true);
-    }
-
-    public static void setShowKrRate(Context context, boolean show) {
-        prefs(context).edit().putBoolean("stock_show_kr_rate", show).apply();
-    }
-
-    public static String getKrRateCustom(Context context) {
-        return prefs(context).getString("stock_kr_rate_custom", "");
-    }
-
-    public static void setKrRateCustom(Context context, String value) {
-        prefs(context).edit().putString("stock_kr_rate_custom", value == null ? "" : value.trim()).apply();
     }
 
     public static boolean showUsRate(Context context) {
@@ -102,6 +87,52 @@ public final class StockPrefsHelper {
         return 2;
     }
 
+    /** 차트별 표시 기간. 저장된 값이 없으면 기존 공통 기간을 초기값으로 이어받는다. */
+    public static String getRange(Context context, int index) {
+        return prefs(context).getString("stock_range_" + index, getRange(context));
+    }
+
+    public static void setRange(Context context, int index, String range) {
+        prefs(context).edit().putString("stock_range_" + index, range == null ? "3mo" : range).apply();
+    }
+
+    public static int getRangeIndex(Context context, int index) {
+        String current = getRange(context, index);
+        for (int i = 0; i < RANGES.length; i++) {
+            if (RANGES[i].equals(current)) {
+                return i;
+            }
+        }
+        return 2;
+    }
+
+    public static String getRangeShortLabel(String range) {
+        for (int i = 0; i < RANGES.length; i++) {
+            if (RANGES[i].equals(range)) {
+                return RANGE_SHORT[i];
+            }
+        }
+        return range == null ? "" : range.toUpperCase(Locale.US);
+    }
+
+    public static boolean showVxn(Context context) {
+        return prefs(context).getBoolean("stock_show_vxn", true);
+    }
+
+    public static void setShowVxn(Context context, boolean show) {
+        prefs(context).edit().putBoolean("stock_show_vxn", show).apply();
+    }
+
+    /** 상단 기본 지표(환율/US10Y/VXN) 글씨 크기. */
+    public static int getMacroTextSizeSp(Context context) {
+        return prefs(context).getInt("stock_macro_text_size_sp", 12);
+    }
+
+    public static void setMacroTextSizeSp(Context context, int sp) {
+        int clamped = Math.max(8, Math.min(40, sp));
+        prefs(context).edit().putInt("stock_macro_text_size_sp", clamped).apply();
+    }
+
     public static boolean isLogScale(Context context) {
         return prefs(context).getBoolean("stock_log_scale", false);
     }
@@ -124,7 +155,7 @@ public final class StockPrefsHelper {
     }
 
     public static void setTextSizeSp(Context context, int sp) {
-        int clamped = Math.max(8, Math.min(32, sp));
+        int clamped = Math.max(8, Math.min(40, sp));
         prefs(context).edit().putInt("stock_text_size_sp", clamped).apply();
     }
 
@@ -169,18 +200,25 @@ public final class StockPrefsHelper {
     }
 
     public static StockModels.MacroSnapshot getCachedMacro(Context context) {
-        String json = prefs(context).getString("stock_cached_macro", "");
+        String json = prefs(context).getString("stock_cached_macro_v2", "");
         return StockModels.MacroSnapshot.fromJson(json);
     }
 
     public static void saveCachedMacro(Context context, StockModels.MacroSnapshot macro) {
         if (macro == null) return;
-        prefs(context).edit().putString("stock_cached_macro", macro.toJsonString()).apply();
+        prefs(context).edit().putString("stock_cached_macro_v2", macro.toJsonString()).apply();
     }
 
     public static boolean isMacroCacheFreshToday(Context context) {
         StockModels.MacroSnapshot macro = getCachedMacro(context);
-        return macro != null && getTodayDateKey().equals(macro.fetchedDate);
+        if (macro == null || !getTodayDateKey().equals(macro.fetchedDate)) {
+            return false;
+        }
+        // 켜 둔 지표 중 값이 비어 있는 항목이 있으면 오늘 받아온 캐시라도 다시 조회
+        if (showUsdKrw(context) && "--".equals(macro.usdKrwText)) return false;
+        if (showUsRate(context) && "--".equals(macro.usRateText)) return false;
+        if (showVxn(context) && "--".equals(macro.vxnText)) return false;
+        return true;
     }
 
     public static StockModels.StockChartData getCachedChart(Context context, int index) {
