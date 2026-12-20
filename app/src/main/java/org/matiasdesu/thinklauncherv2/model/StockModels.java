@@ -22,6 +22,7 @@ public final class StockModels {
             case "6mo": return 183L * day;
             case "1y":  return 366L * day;
             case "5y":  return 1827L * day;
+            case "10y": return 3653L * day;
             default:    return 92L * day;
         }
     }
