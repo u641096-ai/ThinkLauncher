@@ -2151,12 +2151,14 @@ public class MainActivity extends Activity {
             recreateHome();
         });
 
-        if (timePosition == 1 || datePosition != 0) {
+        if (!isStockPageShowing() && (timePosition == 1 || datePosition != 0)) {
             createTimeViews(bgColor, textColor);
         }
 
-        createSettingsButton(bgColor, textColor);
-        createSearchButton(bgColor, textColor);
+        if (!isStockPageShowing()) {
+            createSettingsButton(bgColor, textColor);
+            createSearchButton(bgColor, textColor);
+        }
 
         createAppBar();
         createDock();
@@ -2492,6 +2494,12 @@ public class MainActivity extends Activity {
             SharedPreferences prefs = getSharedPreferences("prefs", MODE_PRIVATE);
             EinkRefreshHelper.refreshEink(getWindow(), prefs, prefs.getInt("eink_refresh_delay", 100));
         }
+    }
+
+    /** 현재 보이는 홈 페이지가 차트(2페이지)인지 여부. 이 페이지에서는 날짜/설정/찾기를 숨긴다. */
+    private boolean isStockPageShowing() {
+        return homePagesManager != null
+                && StockPrefsHelper.isStockPage(this, homePagesManager.getCurrentPage());
     }
 
     private void updateDateText() {
@@ -2991,12 +2999,14 @@ public class MainActivity extends Activity {
         appSlots = new LinearLayout[totalApps];
         int bgColor = ThemeUtils.getBgColor(theme, this);
         this.textColor = ThemeUtils.getTextColor(theme, this);
-        if (timePosition == 1 || datePosition != 0) {
+        if (!isStockPageShowing() && (timePosition == 1 || datePosition != 0)) {
             createTimeViews(bgColor, textColor);
         }
         createHomeLayout();
-        createSettingsButton(bgColor, textColor);
-        createSearchButton(bgColor, textColor);
+        if (!isStockPageShowing()) {
+            createSettingsButton(bgColor, textColor);
+            createSearchButton(bgColor, textColor);
+        }
         refreshAppBar();
         refreshDock();
         refreshMusicDock();
@@ -4283,16 +4293,18 @@ public class MainActivity extends Activity {
                     (showSettingsButton == 1 && settingsButton != null) ||
                     (showSearchButton == 1 && searchButton != null);
 
+            boolean stockShowing = isStockPageShowing();
             int effectiveTopPx = 0;
             if (!hasTopAnchor) {
                 effectiveTopPx = homePaddingTopPx;
-                if (homeVerticalAlignment == 0 && topInset > 0) {
+                if ((homeVerticalAlignment == 0 || stockShowing) && topInset > 0) {
                     effectiveTopPx += topInset;
                 }
             }
 
             LinearLayout bottomBar = findViewById(R.id.bottom_bar);
-            int bottomBarHeight = (bottomBar.getVisibility() == View.VISIBLE && homeVerticalAlignment == 2)
+            int bottomBarHeight = (bottomBar.getVisibility() == View.VISIBLE
+                    && (homeVerticalAlignment == 2 || stockShowing))
                     ? (int) android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_DIP, 48,
                             getResources().getDisplayMetrics())
                     : 0;
