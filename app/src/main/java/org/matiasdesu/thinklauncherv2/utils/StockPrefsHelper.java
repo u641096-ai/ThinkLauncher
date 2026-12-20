@@ -34,7 +34,7 @@ public final class StockPrefsHelper {
     }
 
     public static boolean isStockPage(Context context, int pageIndex) {
-        return isStockPageEnabled(context) && pageIndex == 1;
+        return isStockPageEnabled(context) && pageIndex == 0;
     }
 
     public static boolean showUsdKrw(Context context) {
