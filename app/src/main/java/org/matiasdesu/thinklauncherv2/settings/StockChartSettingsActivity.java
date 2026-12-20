@@ -146,14 +146,13 @@ public class StockChartSettingsActivity extends AppCompatActivity {
         addSectionLabel("상단 기본 지표");
         addToggleRow("원달러 환율 (USD/KRW)", StockPrefsHelper.showUsdKrw(this),
                 val -> StockPrefsHelper.setShowUsdKrw(this, val));
-        addToggleRow("한국 금리", StockPrefsHelper.showKrRate(this),
-                val -> StockPrefsHelper.setShowKrRate(this, val));
-        addActionRow("한국 금리 직접 입력", () -> {
-            String cur = StockPrefsHelper.getKrRateCustom(this);
-            return cur.isEmpty() ? "자동 조회" : cur + "%";
-        }, this::showKrRateDialog);
-        addToggleRow("미국 금리", StockPrefsHelper.showUsRate(this),
+        addToggleRow("미국 10년물 금리 (US10Y)", StockPrefsHelper.showUsRate(this),
                 val -> StockPrefsHelper.setShowUsRate(this, val));
+        addToggleRow("빅스지수 (VXN)", StockPrefsHelper.showVxn(this),
+                val -> StockPrefsHelper.setShowVxn(this, val));
+        addStepperRow("지표 텍스트 크기 (sp)", () -> String.valueOf(StockPrefsHelper.getMacroTextSizeSp(this)),
+                () -> StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getMacroTextSizeSp(this) - 1),
+                () -> StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getMacroTextSizeSp(this) + 1), true);
 
         addSectionLabel("차트 종목 (1~3)");
         for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
@@ -163,26 +162,27 @@ public class StockChartSettingsActivity extends AppCompatActivity {
         }
 
         addSectionLabel("차트 표시 옵션");
-        addStepperRow("표시 기간", () -> StockPrefsHelper.RANGE_LABELS[StockPrefsHelper.getRangeIndex(this)],
-                () -> {
-                    int idx = (StockPrefsHelper.getRangeIndex(this) - 1 + StockPrefsHelper.RANGES.length)
-                            % StockPrefsHelper.RANGES.length;
-                    StockPrefsHelper.setRange(this, StockPrefsHelper.RANGES[idx]);
-                },
-                () -> {
-                    int idx = (StockPrefsHelper.getRangeIndex(this) + 1) % StockPrefsHelper.RANGES.length;
-                    StockPrefsHelper.setRange(this, StockPrefsHelper.RANGES[idx]);
-                }, false);
+        for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
+            final int idx = i;
+            addStepperRow("차트 " + (i + 1) + " 표시 기간",
+                    () -> StockPrefsHelper.RANGE_LABELS[StockPrefsHelper.getRangeIndex(this, idx)],
+                    () -> {
+                        int cur = StockPrefsHelper.getRangeIndex(this, idx);
+                        int next = (cur - 1 + StockPrefsHelper.RANGES.length) % StockPrefsHelper.RANGES.length;
+                        StockPrefsHelper.setRange(this, idx, StockPrefsHelper.RANGES[next]);
+                    },
+                    () -> {
+                        int cur = StockPrefsHelper.getRangeIndex(this, idx);
+                        int next = (cur + 1) % StockPrefsHelper.RANGES.length;
+                        StockPrefsHelper.setRange(this, idx, StockPrefsHelper.RANGES[next]);
+                    }, false);
+        }
 
         addToggleRow("로그 차트 (Log)", StockPrefsHelper.isLogScale(this),
                 val -> StockPrefsHelper.setLogScale(this, val));
 
         addSectionLabel("UI 크기 및 여백");
-        addStepperRow("차트 높이 (dp)", () -> String.valueOf(StockPrefsHelper.getChartHeightDp(this)),
-                () -> StockPrefsHelper.setChartHeightDp(this, StockPrefsHelper.getChartHeightDp(this) - 5),
-                () -> StockPrefsHelper.setChartHeightDp(this, StockPrefsHelper.getChartHeightDp(this) + 5), true);
-
-        addStepperRow("텍스트 크기 (sp)", () -> String.valueOf(StockPrefsHelper.getTextSizeSp(this)),
+        addStepperRow("차트 텍스트 크기 (sp)", () -> String.valueOf(StockPrefsHelper.getTextSizeSp(this)),
                 () -> StockPrefsHelper.setTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this) - 1),
                 () -> StockPrefsHelper.setTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this) + 1), true);
 
@@ -433,76 +433,6 @@ public class StockChartSettingsActivity extends AppCompatActivity {
             StockPrefsHelper.setSymbol(this, index, symEdit.getText().toString());
             StockPrefsHelper.setLabel(this, index, nameEdit.getText().toString());
             targetBtn.setText(formatTickerRowValue(index));
-            dialog.dismiss();
-        });
-
-        btnRow.addView(cancelBtn);
-        btnRow.addView(okBtn);
-        box.addView(btnRow);
-
-        FontHelper.applyToViewTree(this, box);
-        dialog.show();
-    }
-
-    private void showKrRateDialog(View targetView) {
-        TextView targetBtn = (TextView) targetView;
-        GuardedDialog dialog = new GuardedDialog(this, R.style.NoAnimationDialog);
-        float d = getResources().getDisplayMetrics().density;
-
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int pad = Math.round(16 * d);
-        box.setPadding(pad, pad, pad, pad);
-        box.setLayoutParams(new ViewGroup.LayoutParams(Math.round(280 * d), ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        dialog.setContentView(box);
-        int surfaceColor = DialogEffectHelper.setup(dialog, theme);
-        DialogEffectHelper.applySurface(box, theme, this, surfaceColor);
-
-        TextView label = new TextView(this);
-        label.setText("한국 금리 직접 입력 (비우면 자동)");
-        label.setTextColor(textColor);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        box.addView(label);
-
-        EditText edit = new EditText(this);
-        edit.setSingleLine(true);
-        edit.setHint("예: 2.75");
-        edit.setText(StockPrefsHelper.getKrRateCustom(this));
-        DialogEffectHelper.applyEditTextTheme(edit, theme, this, surfaceColor);
-        int ep = Math.round(8 * d);
-        edit.setPadding(ep, ep, ep, ep);
-        LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        eLp.topMargin = Math.round(8 * d);
-        eLp.bottomMargin = Math.round(14 * d);
-        edit.setLayoutParams(eLp);
-        box.addView(edit);
-
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView cancelBtn = new TextView(this);
-        cancelBtn.setText("Cancel");
-        cancelBtn.setGravity(Gravity.CENTER);
-        cancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        DialogEffectHelper.applyButtonTheme(cancelBtn, theme, this, surfaceColor);
-        LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        b1.rightMargin = Math.round(6 * d);
-        cancelBtn.setLayoutParams(b1);
-        cancelBtn.setOnClickListener(v -> dialog.dismiss());
-
-        TextView okBtn = new TextView(this);
-        okBtn.setText("OK");
-        okBtn.setGravity(Gravity.CENTER);
-        okBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        DialogEffectHelper.applyButtonTheme(okBtn, theme, this, surfaceColor);
-        LinearLayout.LayoutParams b2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        b2.leftMargin = Math.round(6 * d);
-        okBtn.setLayoutParams(b2);
-        okBtn.setOnClickListener(v -> {
-            String val = edit.getText().toString().trim();
-            StockPrefsHelper.setKrRateCustom(this, val);
-            targetBtn.setText(val.isEmpty() ? "자동 조회" : (val.endsWith("%") ? val : val + "%"));
             dialog.dismiss();
         });
 
