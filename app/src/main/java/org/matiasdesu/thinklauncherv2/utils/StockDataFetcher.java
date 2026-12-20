@@ -71,6 +71,8 @@ public final class StockDataFetcher {
             snap.usdKrwText = cached.usdKrwText;
             snap.krRateText = cached.krRateText;
             snap.usRateText = cached.usRateText;
+            snap.fetchedDate = cached.fetchedDate;
+            snap.fetchedAtMillis = cached.fetchedAtMillis;
         }
 
         boolean anyFetched = false;
@@ -107,6 +109,7 @@ public final class StockDataFetcher {
 
         if (anyFetched || (!needUsd && !needKr && !needUs)) {
             snap.fetchedDate = StockPrefsHelper.getTodayDateKey();
+            snap.fetchedAtMillis = System.currentTimeMillis();
             StockPrefsHelper.saveCachedMacro(context, snap);
         }
         return snap;
@@ -133,6 +136,7 @@ public final class StockDataFetcher {
         StockModels.StockChartData fetched = fetchYahooChart(symbol, range);
         if (fetched.success) {
             fetched.fetchedDate = StockPrefsHelper.getTodayDateKey();
+            fetched.fetchedAtMillis = System.currentTimeMillis();
             if (customLabel != null && !customLabel.isEmpty()) {
                 fetched.displayName = customLabel;
             }
