@@ -550,7 +550,7 @@ public class MainActivity extends Activity {
             case 3:
                 return "MMMM dd, yyyy";
             case 4:
-                return "yyyy-MM-dd";
+                return "yyyy. MM. dd (E)";
             default:
                 return "dd MMM yyyy";
         }
