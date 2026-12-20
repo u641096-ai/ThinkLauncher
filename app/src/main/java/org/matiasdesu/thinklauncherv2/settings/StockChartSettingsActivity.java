@@ -150,11 +150,12 @@ public class StockChartSettingsActivity extends AppCompatActivity {
                 val -> StockPrefsHelper.setShowUsRate(this, val));
         addToggleRow("빅스지수 (VXN)", StockPrefsHelper.showVxn(this),
                 val -> StockPrefsHelper.setShowVxn(this, val));
-        addStepperRow("지표 텍스트 크기 (sp)", () -> String.valueOf(StockPrefsHelper.getMacroTextSizeSp(this)),
+        final TextView macroSizeValueTv = addStepperRow("지표 텍스트 크기 (sp)",
+                () -> String.valueOf(StockPrefsHelper.getMacroTextSizeSp(this)),
                 () -> StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getMacroTextSizeSp(this) - 1),
                 () -> StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getMacroTextSizeSp(this) + 1), true);
 
-        addSectionLabel("차트 종목 (1~3)");
+        addSectionLabel("차트 종목 (1~5)");
         for (int i = 0; i < StockPrefsHelper.CHART_COUNT; i++) {
             final int idx = i;
             addActionRow("차트 " + (i + 1), () -> formatTickerRowValue(idx),
@@ -183,8 +184,18 @@ public class StockChartSettingsActivity extends AppCompatActivity {
 
         addSectionLabel("UI 크기 및 여백");
         addStepperRow("차트 텍스트 크기 (sp)", () -> String.valueOf(StockPrefsHelper.getTextSizeSp(this)),
-                () -> StockPrefsHelper.setTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this) - 1),
-                () -> StockPrefsHelper.setTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this) + 1), true);
+                () -> {
+                    int next = StockPrefsHelper.getTextSizeSp(this) - 1;
+                    StockPrefsHelper.setTextSizeSp(this, next);
+                    StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this));
+                    macroSizeValueTv.setText(String.valueOf(StockPrefsHelper.getMacroTextSizeSp(this)));
+                },
+                () -> {
+                    int next = StockPrefsHelper.getTextSizeSp(this) + 1;
+                    StockPrefsHelper.setTextSizeSp(this, next);
+                    StockPrefsHelper.setMacroTextSizeSp(this, StockPrefsHelper.getTextSizeSp(this));
+                    macroSizeValueTv.setText(String.valueOf(StockPrefsHelper.getMacroTextSizeSp(this)));
+                }, true);
 
         addStepperRow("상단 여백 (dp)", () -> String.valueOf(StockPrefsHelper.getPaddingTopDp(this)),
                 () -> StockPrefsHelper.setPaddingTopDp(this, StockPrefsHelper.getPaddingTopDp(this) - 2),
@@ -254,7 +265,7 @@ public class StockChartSettingsActivity extends AppCompatActivity {
                 }, false);
     }
 
-    private void addStepperRow(String label, ValueProvider provider, Runnable onMinus, Runnable onPlus, boolean repeat) {
+    private TextView addStepperRow(String label, ValueProvider provider, Runnable onMinus, Runnable onPlus, boolean repeat) {
         float d = getResources().getDisplayMetrics().density;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -308,6 +319,7 @@ public class StockChartSettingsActivity extends AppCompatActivity {
         row.addView(valueTv);
         row.addView(plusBtn);
         itemsContainer.addView(row);
+        return valueTv;
     }
 
     private void addActionRow(String label, ValueProvider valueProvider, View.OnClickListener onClick) {
