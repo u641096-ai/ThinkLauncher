@@ -120,14 +120,32 @@ public class StockLineChartView extends View {
         List<StockModels.ChartPoint> pts = data.points;
         int n = pts.size();
 
+        // 시간축: [현재 - 표시기간, 현재] 로 고정한다.
+        // 같은 기간을 설정한 차트끼리는 타임라인이 동일해져 비교할 수 있고,
+        // 상장일이 짧아 데이터가 부족한 종목은 오른쪽 구간에만 그려진다.
+        long endSec = System.currentTimeMillis() / 1000L;
+        long startSec = endSec - StockModels.rangeToSeconds(data.range);
+        double spanSec = Math.max(1L, endSec - startSec);
+
+        // 세로 범위는 표시 구간 안의 값만 기준으로 계산
         double minVal = Double.MAX_VALUE;
         double maxVal = -Double.MAX_VALUE;
         for (int i = 0; i < n; i++) {
-            double c = pts.get(i).close;
-            if (c <= 0.0) continue;
-            double v = logScale ? Math.log(c) : c;
+            StockModels.ChartPoint pt = pts.get(i);
+            if (pt.close <= 0.0 || pt.timestampSec < startSec) continue;
+            double v = logScale ? Math.log(pt.close) : pt.close;
             if (v < minVal) minVal = v;
             if (v > maxVal) maxVal = v;
+        }
+        if (minVal == Double.MAX_VALUE || maxVal == -Double.MAX_VALUE) {
+            // 표시 구간 안에 점이 없으면 전체 점 기준으로 대체
+            for (int i = 0; i < n; i++) {
+                double c = pts.get(i).close;
+                if (c <= 0.0) continue;
+                double v = logScale ? Math.log(c) : c;
+                if (v < minVal) minVal = v;
+                if (v > maxVal) maxVal = v;
+            }
         }
         if (minVal == Double.MAX_VALUE || maxVal == -Double.MAX_VALUE) {
             return;
@@ -137,21 +155,24 @@ public class StockLineChartView extends View {
             maxVal += 1.0;
         }
 
-        float padX = 8f * density;
+        // 좌측 텍스트와 붙어 보이도록 왼쪽 여백은 최소화
+        float padL = 2f * density;
+        float padR = 7f * density;
         float padY = 8f * density;
-        float drawW = Math.max(1f, w - padX * 2f);
+        float drawW = Math.max(1f, w - padL - padR);
         float drawH = Math.max(1f, h - padY * 2f);
 
         linePath.reset();
-        float lastX = padX;
+        float lastX = padL;
         float lastY = padY + drawH / 2f;
         boolean started = false;
 
         for (int i = 0; i < n; i++) {
-            double c = pts.get(i).close;
+            StockModels.ChartPoint pt = pts.get(i);
+            double c = pt.close;
             if (c <= 0.0) continue;
             double v = logScale ? Math.log(c) : c;
-            float x = padX + (n > 1 ? (i * drawW / (n - 1)) : 0f);
+            float x = padL + (float) ((pt.timestampSec - startSec) / spanSec * drawW);
             float ratio = (float) ((v - minVal) / (maxVal - minVal));
             float y = padY + drawH * (1f - ratio);
             if (!started) {
@@ -165,8 +186,11 @@ public class StockLineChartView extends View {
         }
 
         if (started) {
+            canvas.save();
+            canvas.clipRect(0f, 0f, w, h);
             canvas.drawPath(linePath, linePaint);
-            canvas.drawCircle(lastX, lastY, 3.5f * density, dotPaint);
+            canvas.drawCircle(Math.min(lastX, w - 1f), lastY, 3.5f * density, dotPaint);
+            canvas.restore();
         }
     }
 }
