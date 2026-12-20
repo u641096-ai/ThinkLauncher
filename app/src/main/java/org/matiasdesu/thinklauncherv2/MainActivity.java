@@ -1,9 +1,3 @@
-
-진행해
-5:37 PM
-`MainActivity.java` 전체 코드입니다. 그대로 전체 선택해서 덮어쓰기 하시면 됩니다.
-
-```java
 package org.matiasdesu.thinklauncherv2;
 
 import android.app.Activity;
