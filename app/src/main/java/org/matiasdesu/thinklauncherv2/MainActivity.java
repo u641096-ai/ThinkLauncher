@@ -2126,6 +2126,10 @@ public class MainActivity extends Activity {
         TextView pageIndicator = findViewById(R.id.page_indicator);
         pageIndicator.setTextColor(getPaginationColorValue());
         homePagesManager.setPageIndicator(pageIndicator);
+                homePagesManager.setOnPageLabelClickListener(page -> {
+            homePagesManager.setCurrentPage(page);
+            recreateHome();
+        });
         homePagesManager.updatePageIndicator();
         pageIndicator.setVisibility((homePages > 1 && !hidePagination) ? View.VISIBLE : View.GONE);
 
@@ -2986,6 +2990,10 @@ public class MainActivity extends Activity {
         TextView pageIndicator = findViewById(R.id.page_indicator);
         pageIndicator.setTextColor(getPaginationColorValue());
         homePagesManager.setPageIndicator(pageIndicator);
+                homePagesManager.setOnPageLabelClickListener(page -> {
+            homePagesManager.setCurrentPage(page);
+            recreateHome();
+        });
         homePagesManager.updatePageIndicator();
         homePagesManager.loadAppsForCurrentPage();
         appLabels.clear();
